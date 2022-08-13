@@ -1,0 +1,11 @@
+.idea/
+
+__pycache__/
+*.py[cod]
+
+venv/
+images/
+pokemon_images/
+
+profiles.json
+ffmpeg.exe

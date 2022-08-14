@@ -1,5 +1,4 @@
 import asyncio
-import collections
 import functools
 import itertools
 import random

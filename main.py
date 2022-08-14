@@ -1,5 +1,10 @@
+import os
 import discord
+
+from dotenv import load_dotenv
 from discord.ext import commands
+
+load_dotenv()
 
 startup_extensions = ["cogs.owner",
                       "cogs.members",
@@ -10,7 +15,7 @@ startup_extensions = ["cogs.owner",
 
 bot = commands.Bot(command_prefix="%")
 
-token = 'NzgyNzcyNjAzNTI1MTM2Mzk1.X8RDyw.Gc5TT4vQeoXCUNKrTV9tIxW7eWU'
+token = os.environ.get("DISCORD_TOKEN")
 
 
 @bot.event

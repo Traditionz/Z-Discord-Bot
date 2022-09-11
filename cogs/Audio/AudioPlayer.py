@@ -3,7 +3,7 @@ import asyncio
 from async_timeout import timeout
 from discord.ext import commands
 
-from cogs.Music.SongQueue import SongQueue
+from cogs.Audio.SongQueue import SongQueue
 
 
 class AudioPlayer:

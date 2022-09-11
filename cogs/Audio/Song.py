@@ -1,6 +1,6 @@
 import discord
 
-from cogs.Music.YTDLSource import YTDLSource
+from cogs.Audio.YTDLSource import YTDLSource
 
 
 class Song:

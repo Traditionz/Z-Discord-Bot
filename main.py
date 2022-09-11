@@ -6,12 +6,12 @@ from discord.ext import commands
 
 load_dotenv()
 
-startup_extensions = ["cogs.owner",
-                      "cogs.members",
-                      "cogs.test",
-                      "cogs.music",
-                      "cogs.fun",
-                      "cogs.currency"]
+startup_extensions = ["cogs.Owner",
+                      "cogs.Members",
+                      "cogs.Test",
+                      "cogs.Music",
+                      "cogs.Fun",
+                      "cogs.Currency"]
 
 bot = commands.Bot(command_prefix="%")
 

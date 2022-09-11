@@ -3,12 +3,12 @@ import math
 import discord
 from discord.ext import commands
 
-from cogs.Music.YTDLSource import YTDLSource
-from cogs.Music.AudioPlayer import AudioPlayer
-from cogs.Music.Song import Song
+from cogs.Audio.YTDLSource import YTDLSource
+from cogs.Audio.AudioPlayer import AudioPlayer
+from cogs.Audio.Song import Song
 
 
-class MusicCog(commands.Cog):
+class Music(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
@@ -34,6 +34,7 @@ class MusicCog(commands.Cog):
 
     @commands.command(name='join', invoke_without_subcommand=True)
     async def _join(self, ctx: commands.Context):
+        """Joins the user's channel."""
         destination = ctx.author.voice.channel
         if ctx.voice_client:
             await ctx.audio_player.voice.move_to(destination)
@@ -76,12 +77,14 @@ class MusicCog(commands.Cog):
 
     @commands.command(name='pause')
     async def _pause(self, ctx: commands.Context):
+        """Pauses the current song."""
         if ctx.audio_player.voice.is_playing():
             ctx.audio_player.voice.pause()
-            await ctx.message.add_reaction('⏯')
+            await ctx.message.add_reaction('▶')
 
     @commands.command(name='resume')
     async def _resume(self, ctx: commands.Context):
+        """Resumes the current paused song."""
         if ctx.audio_player.voice.is_paused():
             ctx.audio_player.voice.resume()
             await ctx.message.add_reaction('⏯')
@@ -97,7 +100,7 @@ class MusicCog(commands.Cog):
 
     @commands.command(name='queue')
     async def _queue(self, ctx: commands.Context, *, page: int = 1):
-        """Shows the player's queue.
+        """Shows the music queue.
         You can optionally specify the page to show. Each page contains 10 elements.
         """
 
@@ -145,6 +148,12 @@ class MusicCog(commands.Cog):
         else:
             await ctx.send("You have already voted to skip this song.")
 
+    @commands.command(name='getActive', hidden=True)
+    @commands.guild_only()
+    async def _getActive(self, ctx: commands.Context):
+        """Get the number of audio players being used."""
+        await ctx.send("Active audio players: " + str(len(self.audio_players)))
+
 
 def setup(bot):
-    bot.add_cog(MusicCog(bot))
+    bot.add_cog(Music(bot))

@@ -11,6 +11,7 @@ class AudioPlayer:
         self.bot = bot
         self._ctx = ctx
 
+        self.started_playing = False
         self.current = None
         self.voice = None
         self.next = asyncio.Event()
@@ -41,6 +42,7 @@ class AudioPlayer:
         return self.voice and self.current
 
     def play(self):
+        self.started_playing = True
         self.bot.loop.create_task(self.audio_player_task())
 
     async def audio_player_task(self):

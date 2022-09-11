@@ -54,13 +54,20 @@ class Music(commands.Cog):
         If there are songs in the queue, this will be queued until the
         other songs finished playing.
 
-        If there is no search string and there are songs in the queue, play songs in the queue.
         This command automatically searches from various sites if no URL is provided.
         A list of these sites can be found here: https://rg3.github.io/youtube-dl/supportedsites.html
         """
+
         if not ctx.audio_player.voice:
             await ctx.invoke(self._join)
 
+        # _play can also resume songs
+        if ctx.audio_player.voice.is_paused():
+            ctx.audio_player.voice.resume()
+            await ctx.message.add_reaction('▶')
+            return
+
+        # If there are no arguments and if there are songs in the queue, play songs in the queue
         if search is None:
             if len(ctx.audio_player.songs) == 0:
                 await ctx.send('Empty queue.')
@@ -69,7 +76,8 @@ class Music(commands.Cog):
             async with ctx.typing():
                 try:
                     source = await YTDLSource.create_source(ctx, search, loop=self.bot.loop)
-                    ctx.audio_player.play()
+                    if not ctx.audio_player.started_playing:
+                        ctx.audio_player.play()
                 except Exception as e:
                     await ctx.send("An error occurred while processing this request: {}".format(str(e)))
                 else:
@@ -80,7 +88,6 @@ class Music(commands.Cog):
     @commands.command(name='add')
     async def _add(self, ctx: commands.Context, *, search: str):
         """Add a song to the queue."""
-
         if not ctx.audio_player.voice:
             await ctx.invoke(self._join)
 
@@ -100,13 +107,6 @@ class Music(commands.Cog):
         if ctx.audio_player.voice.is_playing():
             ctx.audio_player.voice.pause()
             await ctx.message.add_reaction('⏸')
-
-    @commands.command(name='silentPause')
-    @commands.guild_only()
-    async def _silent_pause(self, ctx: commands.Context):
-        """Pauses the current song."""
-        if ctx.audio_player.voice.is_playing():
-            ctx.audio_player.voice.pause()
 
     @commands.command(name='resume')
     async def _resume(self, ctx: commands.Context):
@@ -129,7 +129,6 @@ class Music(commands.Cog):
         """Shows the music queue.
         You can optionally specify the page to show. Each page contains 10 elements.
         """
-
         if len(ctx.audio_player.songs) == 0:
             return await ctx.send('Empty queue.')
 
@@ -152,7 +151,6 @@ class Music(commands.Cog):
         """Vote to skip a song. The requester can automatically skip.
         3 skip votes are needed for the song to be skipped.
         """
-
         if not ctx.audio_player.is_playing:
             return await ctx.send("Not playing any music right now...")
 

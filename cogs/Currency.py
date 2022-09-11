@@ -26,8 +26,7 @@ class Currency(commands.Cog):
 
         if result:
             return True
-        else:
-            return False
+        return False
 
     def getValues(self, userID):
         self.createConnection()

@@ -45,7 +45,7 @@ class Members(commands.Cog):
     @commands.guild_only()
     async def _say(self, ctx, *, text):
         """Repeat a member"""
-        embed = discord.Embed(title=None,
+        embed = discord.Embed(title="Zi bot says:",
                               description=text,
                               colour=0xffc0cb)
 

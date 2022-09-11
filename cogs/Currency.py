@@ -5,7 +5,7 @@ import json
 from discord.ext import commands
 
 
-class CurrencyCog(commands.Cog):
+class Currency(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
@@ -119,4 +119,4 @@ class CurrencyCog(commands.Cog):
 
 
 def setup(bot):
-    bot.add_cog(CurrencyCog(bot))
+    bot.add_cog(Currency(bot))

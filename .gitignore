@@ -7,5 +7,7 @@ venv/
 images/
 pokemon_images/
 
+
+.env
 profiles.json
 ffmpeg.exe

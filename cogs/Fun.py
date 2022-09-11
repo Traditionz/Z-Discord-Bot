@@ -3,15 +3,16 @@ from discord.ext import commands
 import random
 
 
-class FunCog(commands.Cog):
+class Fun(commands.Cog):
     """SimpleCog"""
 
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.command(name='8ball')
+    @commands.command(name='predict')
     @commands.guild_only()
-    async def _8ball(self, ctx, *, question):
+    async def _predict(self, ctx, *, question):
+        """Provides a prediction to a question or statement."""
         responses = ["It is certain.",
                      "It is decidedly so.",
                      "Without a doubt.",
@@ -37,7 +38,8 @@ class FunCog(commands.Cog):
 
     @commands.command(name='end')
     @commands.guild_only()
-    async def _endOrKill(self, ctx, *, user: discord.User):
+    async def _end(self, ctx, *, user: discord.User):
+        """'End' someone."""
 
         embed = discord.Embed(description="{0} has annihilated {1}".format(ctx.message.author.mention, user.mention),
                               colour=0xFF0000)
@@ -48,4 +50,4 @@ class FunCog(commands.Cog):
 
 
 def setup(bot):
-    bot.add_cog(FunCog(bot))
+    bot.add_cog(Fun(bot))

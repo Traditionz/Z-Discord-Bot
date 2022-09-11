@@ -1,9 +1,8 @@
 import discord
 from discord.ext import commands
-import random
 
 
-class SimpleCog(commands.Cog):
+class Simple(commands.Cog):
     """SimpleCog"""
 
     def __init__(self, bot):
@@ -47,8 +46,6 @@ class SimpleCog(commands.Cog):
     @commands.Cog.listener()
     async def on_member_ban(self, guild, user):
         """Event Listener which is called when a user is banned from the guild.
-        For this example I will keep things simple and just print some info.
-        Notice how because we are in a cog class we do not need to use @bot.event
         For more information:
         http://discordpy.readthedocs.io/en/rewrite/api.html#discord.on_member_ban
         Check above for a list of events.
@@ -61,4 +58,4 @@ class SimpleCog(commands.Cog):
 
 
 def setup(bot):
-    bot.add_cog(SimpleCog(bot))
+    bot.add_cog(Simple(bot))

@@ -10,7 +10,7 @@ class Simple(commands.Cog):
 
     @commands.command(name='repeat', aliases=['copy', 'mimic'])
     async def do_repeat(self, ctx, *, our_input: str):
-        """A simple command which repeats our input.
+        """Repeats your input.
         In rewrite Context is automatically passed to our commands as the first argument after self."""
 
         await ctx.send(our_input)
@@ -18,15 +18,15 @@ class Simple(commands.Cog):
     @commands.command(name='+', aliases=['plus'])
     @commands.guild_only()
     async def do_addition(self, ctx, first: int, second: int):
-        """A simple command which does addition on two integer values."""
+        """Performs addition on two integer values."""
 
         total = first + second
         await ctx.send(f'The sum of **{first}** and **{second}**  is  **{total}**')
 
-    @commands.command(name='embeds')
+    @commands.command(name='embeds', hidden=True)
     @commands.guild_only()
     async def example_embed(self, ctx):
-        """A simple command which showcases the use of embeds.
+        """Example embed.
         Have a play around and visit the Visualizer."""
 
         embed = discord.Embed(title='Example Embed',

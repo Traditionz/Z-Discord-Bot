@@ -9,7 +9,7 @@ class Currency(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
-        self.dbFile = "E:/SQLiteStudio/Currency.db"
+        self.dbFile = "F:/SQLiteStudio/Currency.db"
         self.connection = None
 
     def createConnection(self):
@@ -74,6 +74,7 @@ class Currency(commands.Cog):
     @commands.command(name='balance')
     @commands.guild_only()
     async def _balance(self, ctx):
+        """Shows the amount of coins your account holds."""
         userID = str(ctx.message.author.id)
 
         self.checkToCreateProfile(userID)
@@ -89,6 +90,7 @@ class Currency(commands.Cog):
     @commands.command(name='poke-guess')
     @commands.guild_only()
     async def _pokemon_guessing_game(self, ctx):
+        """Guess the image of the Pokemon for coins."""
         reward = 50
 
         channel = ctx.message.channel

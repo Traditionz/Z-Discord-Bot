@@ -29,12 +29,12 @@ class Members(commands.Cog):
             await ctx.send("User has no profile yet.")
         else:
 
-            des = contents[senderID]["bio"]["info"]
+            name = contents[senderID]["bio"]["name"]
             color = int(contents[senderID]["color"], 16)
             pfp = user.avatar_url
 
             embed = discord.Embed(title=title,
-                                  description=des,
+                                  description=name,
                                   colour=discord.Colour(color))
 
             embed.set_image(url=pfp)

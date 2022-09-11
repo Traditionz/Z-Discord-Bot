@@ -20,11 +20,6 @@ class AudioPlayer:
         self._volume = 0.5
         self.skip_votes = set()
 
-        self.audio_player = bot.loop.create_task(self.audio_player_task())
-
-    def __del__(self):
-        self.audio_player.cancel()
-
     @property
     def loop(self):
         return self._loop
@@ -45,13 +40,16 @@ class AudioPlayer:
     def is_playing(self):
         return self.voice and self.current
 
+    def play(self):
+        self.bot.loop.create_task(self.audio_player_task())
+
     async def audio_player_task(self):
         while True:
             self.next.clear()
 
             if not self.loop:
                 try:
-                    async with timeout(180):  # 3 minutes
+                    with timeout(180):  # 3 minutes
                         self.current = await self.songs.get()
                 except asyncio.TimeoutError:
                     self.bot.loop.create_task(self.stop())

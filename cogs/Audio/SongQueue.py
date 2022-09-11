@@ -4,8 +4,10 @@ import random
 
 
 class SongQueue(asyncio.Queue):
+
     def __getitem__(self, item):
         if isinstance(item, slice):
+            # Return the first 10 items of the queue to display
             return list(itertools.islice(self._queue, item.start, item.stop, item.step))
         else:
             return self._queue[item]

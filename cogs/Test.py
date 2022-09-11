@@ -15,7 +15,7 @@ class Simple(commands.Cog):
 
         await ctx.send(our_input)
 
-    @commands.command(name='add', aliases=['plus'])
+    @commands.command(name='+', aliases=['plus'])
     @commands.guild_only()
     async def do_addition(self, ctx, first: int, second: int):
         """A simple command which does addition on two integer values."""

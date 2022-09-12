@@ -77,7 +77,7 @@ class Music(commands.Cog):
                 try:
                     source = await YTDLSource.create_source(ctx, search, loop=self.bot.loop)
                     if not ctx.audio_player.started_playing:
-                        ctx.audio_player.play()
+                        ctx.audio_player.begin()
                 except Exception as e:
                     await ctx.send("An error occurred while processing this request: {}".format(str(e)))
                 else:
@@ -118,7 +118,7 @@ class Music(commands.Cog):
     @commands.command(name='stop')
     async def _stop(self, ctx: commands.Context):
         """Stops playing song and clears the queue."""
-        ctx.audio_player.songs.clear()
+        ctx.audio_player.reset()
 
         if not ctx.audio_player.is_playing:
             ctx.audio_player.voice.stop()
@@ -182,6 +182,8 @@ class Music(commands.Cog):
 
         # Inverse boolean value to loop and un-loop.
         ctx.audio_player.loop = not ctx.audio_player.loop
+
+        await ctx.audio_player.songs.put(ctx.audio_player.current)
         await ctx.message.add_reaction('✅')
 
     @commands.command(name='shuffle')

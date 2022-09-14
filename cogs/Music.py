@@ -14,10 +14,6 @@ class Music(commands.Cog):
         self.bot = bot
         self.audio_players = {}
 
-    def cog_unload(self):
-        for state in self.audio_players.values():
-            self.bot.loop.create_task(state.stop())
-
     def _get_audio_player(self, ctx: commands.Context):
         audio_player = self.audio_players.get(ctx.guild.id)
         if not audio_player:
@@ -53,14 +49,45 @@ class Music(commands.Cog):
         del self.audio_players[ctx.guild.id]
 
     @commands.command(name='play', aliases=["p"])
-    async def _play(self, ctx: commands.Context, *, search: str):
+    async def _play(self, ctx: commands.Context, *, search: str = None):
         """Plays a song.
         If there are songs in the queue, this will be queued until the
         other songs finished playing.
+
         This command automatically searches from various sites if no URL is provided.
         A list of these sites can be found here: https://rg3.github.io/youtube-dl/supportedsites.html
         """
 
+        if not ctx.audio_player.voice:
+            await ctx.invoke(self._join)
+
+        # _play can also resume songs
+        if ctx.audio_player.voice.is_paused():
+            ctx.audio_player.voice.resume()
+            await ctx.message.add_reaction('▶')
+            return
+
+        # If there are no arguments and if there are songs in the queue, play songs in the queue
+        if search is None:
+            if len(ctx.audio_player.songs) == 0:
+                await ctx.send('Empty queue.')
+            ctx.audio_player.play()
+        else:
+            async with ctx.typing():
+                try:
+                    source = await YTDLSource.create_source(ctx, search, loop=self.bot.loop)
+                    if not ctx.audio_player.started_playing:
+                        ctx.audio_player.begin()
+                except Exception as e:
+                    await ctx.send("An error occurred while processing this request: {}".format(str(e)))
+                else:
+                    song = Song(source)
+                    await ctx.audio_player.songs.put(song)
+                    await ctx.send('Enqueued {}'.format(str(source)))
+
+    @commands.command(name='add')
+    async def _add(self, ctx: commands.Context, *, search: str):
+        """Add a song to the queue."""
         if not ctx.audio_player.voice:
             await ctx.invoke(self._join)
 
@@ -71,7 +98,6 @@ class Music(commands.Cog):
                 await ctx.send("An error occurred while processing this request: {}".format(str(e)))
             else:
                 song = Song(source)
-
                 await ctx.audio_player.songs.put(song)
                 await ctx.send('Enqueued {}'.format(str(source)))
 
@@ -80,30 +106,29 @@ class Music(commands.Cog):
         """Pauses the current song."""
         if ctx.audio_player.voice.is_playing():
             ctx.audio_player.voice.pause()
-            await ctx.message.add_reaction('▶')
+            await ctx.message.add_reaction('⏸')
 
     @commands.command(name='resume')
     async def _resume(self, ctx: commands.Context):
         """Resumes the current paused song."""
         if ctx.audio_player.voice.is_paused():
             ctx.audio_player.voice.resume()
-            await ctx.message.add_reaction('⏯')
+            await ctx.message.add_reaction('▶')
 
     @commands.command(name='stop')
     async def _stop(self, ctx: commands.Context):
         """Stops playing song and clears the queue."""
-        ctx.audio_player.songs.clear()
+        ctx.audio_player.reset()
 
         if not ctx.audio_player.is_playing:
             ctx.audio_player.voice.stop()
             await ctx.message.add_reaction('⏹')
 
-    @commands.command(name='queue')
+    @commands.command(name='queue', aliases=["q"])
     async def _queue(self, ctx: commands.Context, *, page: int = 1):
         """Shows the music queue.
         You can optionally specify the page to show. Each page contains 10 elements.
         """
-
         if len(ctx.audio_player.songs) == 0:
             return await ctx.send('Empty queue.')
 
@@ -126,7 +151,6 @@ class Music(commands.Cog):
         """Vote to skip a song. The requester can automatically skip.
         3 skip votes are needed for the song to be skipped.
         """
-
         if not ctx.audio_player.is_playing:
             return await ctx.send("Not playing any music right now...")
 
@@ -147,6 +171,30 @@ class Music(commands.Cog):
 
         else:
             await ctx.send("You have already voted to skip this song.")
+
+    @commands.command(name='loop')
+    async def _loop(self, ctx: commands.Context):
+        """Loops the currently playing song. Invoke this command again to un-loop the song.
+        """
+
+        if not ctx.audio_player.is_playing:
+            return await ctx.send('Nothing being played at the moment.')
+
+        # Inverse boolean value to loop and un-loop.
+        ctx.audio_player.loop = not ctx.audio_player.loop
+
+        await ctx.audio_player.songs.put(ctx.audio_player.current)
+        await ctx.message.add_reaction('✅')
+
+    @commands.command(name='shuffle')
+    async def _shuffle(self, ctx: commands.Context):
+        """Shuffles the queue."""
+
+        if len(ctx.audio_player.songs) == 0:
+            return await ctx.send('Empty queue.')
+
+        ctx.audio_player.songs.shuffle()
+        await ctx.message.add_reaction('✅')
 
     @commands.command(name='getActive', hidden=True)
     @commands.guild_only()

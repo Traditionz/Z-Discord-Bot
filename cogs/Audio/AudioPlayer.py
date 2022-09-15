@@ -54,16 +54,16 @@ class AudioPlayer:
             try:
                 async with timeout(180):  # 3 minutes
                     self.current = await self.songs.get()
-                    # renew the music so the source doesn't expire
                     if self.loop:
                         await self.songs.put(self.current)
+                    # renew the music so the source doesn't expire
                     new_source = await YTDLSource.create_source(self._ctx,
                                                                 self.current.source.url,
                                                                 loop=self.bot.loop)
                     renewed = Song(new_source)
                     self.current = renewed
             except asyncio.TimeoutError:
-                self.bot.loop.create_task(self.stop())
+                self.bot.loop.create_task(self.end())
                 return
 
             self.current.source.volume = self._volume
@@ -79,17 +79,19 @@ class AudioPlayer:
 
         self.next.set()
 
-    def skip(self):
+    def skip(self, index):
         self.skip_votes.clear()
 
-        if self.is_playing:
-            self.voice.stop()
+        for i in range(index - 1):
+            self.current = self.songs.get_nowait()
+        # This stop uses audio_client's stop
+        self.voice.stop()
 
     def reset(self):
         self.songs.clear()
         self.started_playing = False
 
-    async def stop(self):
+    async def end(self):
         self.reset()
 
         if self.voice:

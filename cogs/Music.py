@@ -118,14 +118,14 @@ class Music(commands.Cog):
     @commands.command(name='stop')
     async def _stop(self, ctx: commands.Context):
         """Stops playing song and clears the queue."""
-        ctx.audio_player.reset()
-
-        if not ctx.audio_player.is_playing:
+        if ctx.audio_player.is_playing:
             ctx.audio_player.voice.stop()
+            ctx.audio_player.reset()
+            await ctx.audio_player.voice.disconnect()
             await ctx.message.add_reaction('⏹')
 
     @commands.command(name='queue', aliases=["q"])
-    async def _queue(self, ctx: commands.Context, *, page: int = 1):
+    async def _queue(self, ctx: commands.Context, page: int = 1):
         """Shows the music queue.
         You can optionally specify the page to show. Each page contains 10 elements.
         """
@@ -146,18 +146,22 @@ class Music(commands.Cog):
                  .set_footer(text='Viewing page {}/{}'.format(page, pages)))
         await ctx.send(embed=embed)
 
-    @commands.command(name='skip')
-    async def _skip(self, ctx: commands.Context):
-        """Vote to skip a song. The requester can automatically skip.
+    @commands.command(name='skip', aliases=["s"])
+    async def _skip(self, ctx: commands.Context, index: int = 1):
+        """Vote to skip a song or skip to a song in the queue. The requester can automatically skip.
         3 skip votes are needed for the song to be skipped.
         """
+
+        if 0 > index > len(ctx.audio_player.songs):
+            return await ctx.send("Queue number is not within playlist's size.")
+
         if not ctx.audio_player.is_playing:
             return await ctx.send("Not playing any music right now...")
 
         voter = ctx.message.author
         if voter == ctx.audio_player.current.requester:
             await ctx.message.add_reaction('⏭')
-            ctx.audio_player.skip()
+            ctx.audio_player.skip(index)
 
         elif voter.id not in ctx.audio_player.skip_votes:
             ctx.audio_player.skip_votes.add(voter.id)
@@ -165,7 +169,7 @@ class Music(commands.Cog):
 
             if total_votes >= 3:
                 await ctx.message.add_reaction('⏭')
-                ctx.audio_player.skip()
+                ctx.audio_player.skip(index)
             else:
                 await ctx.send("Skip vote added, currently at **{}/3**".format(total_votes))
 
@@ -178,7 +182,7 @@ class Music(commands.Cog):
         """
 
         if not ctx.audio_player.is_playing:
-            return await ctx.send('Nothing being played at the moment.')
+            return await ctx.send("Nothing being played at the moment.")
 
         # Inverse boolean value to loop and un-loop.
         ctx.audio_player.loop = not ctx.audio_player.loop
@@ -191,10 +195,30 @@ class Music(commands.Cog):
         """Shuffles the queue."""
 
         if len(ctx.audio_player.songs) == 0:
-            return await ctx.send('Empty queue.')
+            return await ctx.send("Empty queue.")
 
         ctx.audio_player.songs.shuffle()
         await ctx.message.add_reaction('✅')
+
+    @commands.command(name='fast-forward', aliases=["ff"])
+    async def _fastForward(self, ctx: commands.Context, *, seconds: int):
+        """Fast-forwards the song."""
+
+        if not ctx.audio_player.is_playing:
+            await ctx.send("Nothing being played at the moment.")
+            return
+
+        try:
+            time = int(seconds)
+        except ValueError:
+            await ctx.send("You did not enter a whole number")
+        else:
+            current_audio_duration = ctx.audio_player.current.total_seconds
+            if time > current_audio_duration:
+                await ctx.invoke(self._skip())
+            else:
+                fast_forward_duration = time + current_audio_duration
+                ctx.audio_player.current.duration = fast_forward_duration
 
     @commands.command(name='getActive', hidden=True)
     @commands.guild_only()

@@ -75,7 +75,7 @@ class Music(commands.Cog):
         else:
             async with ctx.typing():
                 try:
-                    source = await YTDLSource.create_source(ctx, search, loop=self.bot.loop)
+                    source = await YTDLSource.create_source(ctx, None, search, loop=self.bot.loop)
                     if not ctx.audio_player.started_playing:
                         ctx.audio_player.begin()
                 except Exception as e:
@@ -93,7 +93,7 @@ class Music(commands.Cog):
 
         async with ctx.typing():
             try:
-                source = await YTDLSource.create_source(ctx, search, loop=self.bot.loop)
+                source = await YTDLSource.create_source(ctx, None, search, loop=self.bot.loop)
             except Exception as e:
                 await ctx.send("An error occurred while processing this request: {}".format(str(e)))
             else:
@@ -152,7 +152,7 @@ class Music(commands.Cog):
         3 skip votes are needed for the song to be skipped.
         """
 
-        if 0 > index > len(ctx.audio_player.songs):
+        if index <= 0 or index > len(ctx.audio_player.songs):
             return await ctx.send("Queue number is not within playlist's size.")
 
         if not ctx.audio_player.is_playing:
@@ -207,7 +207,6 @@ class Music(commands.Cog):
         if not ctx.audio_player.is_playing:
             await ctx.send("Nothing being played at the moment.")
             return
-
         try:
             time = int(seconds)
         except ValueError:
@@ -218,7 +217,19 @@ class Music(commands.Cog):
                 await ctx.invoke(self._skip())
             else:
                 fast_forward_duration = time + current_audio_duration
-                ctx.audio_player.current.duration = fast_forward_duration
+                # TODO: Put looped song in the front of the queue
+                async with ctx.typing():
+                    try:
+                        source = await YTDLSource.create_source(ctx,
+                                                                fast_forward_duration,
+                                                                ctx.audio_player.current.title,
+                                                                loop=self.bot.loop)
+                    except Exception as e:
+                        await ctx.send("An error occurred while processing this request: {}".format(str(e)))
+                    else:
+                        song = Song(source)
+                        await ctx.audio_player.songs.insertLeft(song)
+                        await ctx.send('Enqueued {}'.format(str(source)))
 
     @commands.command(name='getActive', hidden=True)
     @commands.guild_only()

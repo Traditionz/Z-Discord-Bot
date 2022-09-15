@@ -9,6 +9,7 @@ from cogs.Audio.YTDLSource import YTDLSource
 
 
 class AudioPlayer:
+
     def __init__(self, bot: commands.Bot, ctx: commands.Context):
         self.bot = bot
         self._ctx = ctx
@@ -57,7 +58,7 @@ class AudioPlayer:
                     if self.loop:
                         await self.songs.put(self.current)
                     # renew the music so the source doesn't expire
-                    new_source = await YTDLSource.create_source(self._ctx,
+                    new_source = await YTDLSource.create_source(self._ctx, None,
                                                                 self.current.source.url,
                                                                 loop=self.bot.loop)
                     renewed = Song(new_source)

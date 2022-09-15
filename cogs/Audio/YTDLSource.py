@@ -57,7 +57,13 @@ class YTDLSource(discord.PCMVolumeTransformer):
         return '**{0.title}** by **{0.uploader}**'.format(self)
 
     @classmethod
-    async def create_source(cls, ctx: commands.Context, search: str, *, loop: asyncio.BaseEventLoop = None):
+    async def create_source(cls,
+                            ctx: commands.Context,
+                            time_stamp,
+                            search: str,
+                            *,
+                            loop: asyncio.BaseEventLoop = None):
+
         loop = loop or asyncio.get_event_loop()
 
         partial = functools.partial(cls.ytdl.extract_info, search, download=False, process=False)
@@ -94,8 +100,17 @@ class YTDLSource(discord.PCMVolumeTransformer):
                     info = processed_info['entries'].pop(0)
                 except IndexError:
                     print('Couldn\'t retrieve any matches for `{}`'.format(webpage_url))
+        if time_stamp is None:
+            return cls(ctx, discord.FFmpegPCMAudio(info['url'], **cls.FFMPEG_OPTIONS), data=info)
+        return cls(ctx, discord.FFmpegPCMAudio(info['url'], **cls.playAtTimeStamp(time_stamp)), data=info)
 
-        return cls(ctx, discord.FFmpegPCMAudio(info['url'], **cls.FFMPEG_OPTIONS), data=info)
+    @classmethod
+    def playAtTimeStamp(cls, new_time_stamp):
+        FFMPEG_OPTIONS = {
+                            'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
+                            'options': f'-vn -ss {new_time_stamp}'
+                        }
+        return FFMPEG_OPTIONS
 
     @staticmethod
     def parse_duration(duration: int):

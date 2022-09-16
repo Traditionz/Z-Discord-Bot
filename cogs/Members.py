@@ -31,7 +31,7 @@ class Members(commands.Cog):
 
             name = contents[senderID]["bio"]["name"]
             color = int(contents[senderID]["color"], 16)
-            pfp = user.avatar_url
+            pfp = user.display_avatar
 
             embed = discord.Embed(title=title,
                                   description=name,

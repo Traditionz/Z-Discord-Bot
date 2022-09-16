@@ -16,7 +16,11 @@ startup_extensions = ["cogs.Owner",
 
 token = os.environ.get("DISCORD_TOKEN")
 
-bot = commands.Bot(command_prefix="%", intents=discord.Intents.default())
+command_prefix = "."
+intents = discord.Intents.default()
+intents.message_content = True
+
+bot = commands.Bot(command_prefix=command_prefix, intents=intents, help_command=None)
 
 
 @bot.event

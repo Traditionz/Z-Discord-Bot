@@ -18,6 +18,9 @@ class SongQueue(asyncio.Queue):
     def __len__(self):
         return self.qsize()
 
+    def insertLeft(self, value):
+        self._queue[0] = value
+
     def clear(self):
         self._queue.clear()
 

@@ -1,3 +1,4 @@
+import asyncio
 import os
 import discord
 
@@ -13,9 +14,9 @@ startup_extensions = ["cogs.Owner",
                       "cogs.Fun",
                       "cogs.Currency"]
 
-bot = commands.Bot(command_prefix="%")
-
 token = os.environ.get("DISCORD_TOKEN")
+
+bot = commands.Bot(command_prefix="%", intents=discord.Intents.default())
 
 
 @bot.event
@@ -27,12 +28,20 @@ async def on_ready():
     print("----")
 
 
-if __name__ == "__main__":
+async def load_extensions():
     for extension in startup_extensions:
         try:
-            bot.load_extension(extension)
+            await bot.load_extension(extension)
         except Exception as e:
             exc = '{}: {}'.format(type(e).__name__, e)
             print('Failed to load extension {}\n{}'.format(extension, exc))
 
-    bot.run(token, bot=True, reconnect=True)
+
+async def main():
+    async with bot:
+        await load_extensions()
+        await bot.start(token)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -57,5 +57,5 @@ class Simple(commands.Cog):
     # SimpleCog. When we load the cog, we use the name of the file.
 
 
-def setup(bot):
-    bot.add_cog(Simple(bot))
+async def setup(bot):
+    await bot.add_cog(Simple(bot))

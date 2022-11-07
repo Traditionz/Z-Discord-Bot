@@ -18,6 +18,7 @@ class AudioPlayer(Player):
         self.loop = Loop.NONE  # CURRENT, PLAYLIST
         self.bound_channel = None
         self.track_provider = "yt"
+        self.message_menu = None
 
     async def destroy(self) -> None:
         self.queue = None
@@ -25,7 +26,7 @@ class AudioPlayer(Player):
         await super().stop()
         await super().disconnect()
 
-    async def do_next(self) -> None:
+    async def do_next(self, view=None) -> None:
         if self.is_playing():
             return
 
@@ -42,7 +43,7 @@ class AudioPlayer(Player):
 
         self._source = track
         await self.play(track)
-        await self.invoke_player()
+        await self.invoke_player(view)
 
     async def set_loop(self, loop_type: str) -> None:
         if not self.is_playing():
@@ -69,7 +70,7 @@ class AudioPlayer(Player):
 
         return self.loop
 
-    async def invoke_player(self, ctx: commands.Context = None) -> None:
+    async def invoke_player(self, view, ctx: commands.Context = None) -> None:
         track = self.source
 
         if not track:
@@ -94,7 +95,7 @@ class AudioPlayer(Player):
             value=f"{int(track.length // 60)}:{int(track.length % 60)}",
         )
         embed.add_field(name="Looping", value=self.loop)
-        embed.add_field(name="Volume", value=self.volume)
+        embed.add_field(name="Status", value=("Playing" if self.is_playing() else "Paused"))
 
         next_song = ""
 
@@ -108,6 +109,8 @@ class AudioPlayer(Player):
             embed.add_field(name="Next Song", value=next_song, inline=False)
 
         if not ctx:
-            return await self.bound_channel.send(embed=embed)
+            message = await self.bound_channel.send(embed=embed, view=view)
+            self.message_menu = message.id
+            return
 
-        await ctx.send(embed=embed)
+        await ctx.send(embed=embed, view=view)

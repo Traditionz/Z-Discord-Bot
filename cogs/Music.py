@@ -88,7 +88,7 @@ class Music(commands.Cog):
             await player.queue.put(track)
 
         if not player.is_playing():
-            await player.do_next()
+            await player.do_next(self.create_menu(ctx))
 
     async def start_nodes(self):
         await self.bot.wait_until_ready()
@@ -250,7 +250,7 @@ class Music(commands.Cog):
     async def now_playing(self, ctx: commands.Context):
         """Currently playing song information"""
         player: AudioPlayer = ctx.voice_client
-        await player.invoke_player(ctx)
+        await player.invoke_player(self.create_menu(), ctx)
 
     """
     Events
@@ -263,7 +263,7 @@ class Music(commands.Cog):
         if player.loop == Loop.PLAYLIST:
             await player.queue.put(track)
         player._source = None
-        await player.do_next()
+        await player.do_next(self.create_menu())
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
@@ -293,34 +293,61 @@ class Music(commands.Cog):
         else:
             pass
 
-    # def create_menu(self):
-    #     view = View()
-    #     view.add_item(self.previous)
-    #     view.add_item(self.resume)
-    #     view.add_item(self.pause)
-    #     view.add_item(self.skip)
-    #     view.add_item(self.stop)
-    #     return view
-    #
-    # @discord.ui.button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
-    # async def previous(self, button: Button, interaction: Interaction):
-    #     return
-    #
-    # @discord.ui.button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY)
-    # async def resume(self, button: Button, interaction: Interaction):
-    #     await interaction.response.function.resume
-    #
-    # @discord.ui.button(style=discord.ButtonStyle.green, emoji=Emojis.PAUSE)
-    # async def pause(self, button: Button, interaction: Interaction):
-    #     await interaction.response.function.pause
-    #
-    # @discord.ui.button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
-    # async def skip(self, button: Button, interaction: Interaction):
-    #     return
-    #
-    # @discord.ui.button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
-    # async def stop(self, button: Button, interaction: Interaction):
-    #     return
+    async def reset_msg(self, ctx):
+        channel = ctx.message.channel
+        messages = []
+        async for message in channel.history(limit=1):
+            messages.append(message)
+
+        await channel.delete_messages(messages)
+
+    def create_menu(self, ctx):
+
+        async def previous_call(interaction: discord.Interaction):
+            await interaction.response.send_message("Hi!")
+
+        previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
+        previous.callback = previous_call
+
+        async def resume_call(interaction: discord.Interaction):
+            await ctx.invoke(self.pause)
+            await self.reset_msg(ctx)
+            self.create_menu(ctx)
+
+        resume = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY)
+        resume.callback = resume_call
+
+        async def pause_call(interaction: discord.Interaction):
+            await ctx.invoke(self.pause)
+            await self.reset_msg(ctx)
+            self.create_menu(ctx)
+
+        pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PAUSE)
+        pause.callback = pause_call
+
+        async def skip_call(interaction: discord.Interaction):
+            await self.skip()
+            await self.reset_msg(ctx)
+            self.create_menu(ctx)
+
+        skip = Button(style=discord.ButtonStyle.green, emoji=Emojis.SKIP)
+        skip.callback = skip_call
+
+        async def stop_call(interaction: discord.Interaction):
+            await self.stop()
+            await self.reset_msg(ctx)
+            self.create_menu(ctx)
+
+        stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
+        stop.callback = stop_call
+
+        view = View()
+        view.add_item(previous)
+        view.add_item(resume)
+        view.add_item(pause)
+        view.add_item(skip)
+        view.add_item(stop)
+        return view
 
 
 async def setup(bot):

@@ -12,11 +12,18 @@ Provider = Union[
 
 @dataclass
 class Emojis:
+    """Queue pages"""
     PREV = "⬅️"
     NEXT = "➡️"
     FIRST = "⏮️"
     LAST = "⏭️"
 
+    """Menu"""
+    PAUSE = "⏸"
+    PLAY = "▶"
+    PREVIOUS = "⏮"
+    SKIP = "⏭"
+    STOP = "⏹"
 
 @dataclass
 class Loop:

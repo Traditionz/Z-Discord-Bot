@@ -1,14 +1,16 @@
 import asyncio
 
 import async_timeout
+import discord
 import wavelink
-from discord import ClientException
+from discord import ClientException, Interaction
 from discord.ext import commands
+from discord.ui import View, Button
 from wavelink import (LavalinkException, LoadTrackError, SoundCloudTrack,
                       YouTubeMusicTrack, YouTubePlaylist, YouTubeTrack)
 from wavelink.ext.spotify import SpotifyTrack
 
-from cogs.Audio.Classes import Provider, Loop
+from cogs.Audio.Classes import Provider, Loop, Emojis
 from cogs.Audio.Checks import voice_channel_player, voice_connected
 from cogs.Audio.Errors import (MustBeSameChannel, InvalidLoopMode, NotConnectedToVoice, PlayerNotConnected, \
                                NothingIsPlaying, NotEnoughSong)
@@ -173,35 +175,21 @@ class Music(commands.Cog):
         await player.destroy()
         await ctx.send("Stopped the player :stop_button: ")
 
-    @commands.command()
+    @commands.command(aliases=["resume"])
     @voice_channel_player()
     async def pause(self, ctx: commands.Context):
         """Pause the player"""
         player: AudioPlayer = ctx.voice_client
 
-        if player.is_playing():
-            if player.is_paused():
-                return await ctx.send("Player is already paused.")
+        if not player.is_playing:
+            return await ctx.send('Not playing.')
 
-            await player.set_pause(pause=True)
-            return await ctx.send("Paused :pause_button: ")
-
-        await ctx.send("Player is not playing anything.")
-
-    @commands.command()
-    @voice_channel_player()
-    async def resume(self, ctx: commands.Context):
-        """Resume the player"""
-        player: AudioPlayer = ctx.voice_client
-
-        if player.is_playing():
-            if not player.is_paused():
-                return await ctx.send("Player is already playing.")
-
-            await player.set_pause(pause=False)
-            return await ctx.send("Resumed :musical_note: ")
-
-        await ctx.send("Player is not playing anything.")
+        if player.is_paused():
+            await player.set_pause(False)
+            await ctx.send('⏯ | Resumed')
+        else:
+            await player.set_pause(True)
+            await ctx.send('⏸ | Paused')
 
     @commands.command()
     @voice_channel_player()
@@ -259,7 +247,7 @@ class Music(commands.Cog):
 
     @commands.command(aliases=["np"])
     @voice_channel_player()
-    async def nowplaying(self, ctx: commands.Context):
+    async def now_playing(self, ctx: commands.Context):
         """Currently playing song information"""
         player: AudioPlayer = ctx.voice_client
         await player.invoke_player(ctx)
@@ -279,7 +267,6 @@ class Music(commands.Cog):
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
-        print("test")
         await self.handle_end_stuck_exception(player, track)
 
     @commands.Cog.listener()
@@ -305,6 +292,35 @@ class Music(commands.Cog):
             await ctx.send(error)
         else:
             pass
+
+    # def create_menu(self):
+    #     view = View()
+    #     view.add_item(self.previous)
+    #     view.add_item(self.resume)
+    #     view.add_item(self.pause)
+    #     view.add_item(self.skip)
+    #     view.add_item(self.stop)
+    #     return view
+    #
+    # @discord.ui.button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
+    # async def previous(self, button: Button, interaction: Interaction):
+    #     return
+    #
+    # @discord.ui.button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY)
+    # async def resume(self, button: Button, interaction: Interaction):
+    #     await interaction.response.function.resume
+    #
+    # @discord.ui.button(style=discord.ButtonStyle.green, emoji=Emojis.PAUSE)
+    # async def pause(self, button: Button, interaction: Interaction):
+    #     await interaction.response.function.pause
+    #
+    # @discord.ui.button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
+    # async def skip(self, button: Button, interaction: Interaction):
+    #     return
+    #
+    # @discord.ui.button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
+    # async def stop(self, button: Button, interaction: Interaction):
+    #     return
 
 
 async def setup(bot):

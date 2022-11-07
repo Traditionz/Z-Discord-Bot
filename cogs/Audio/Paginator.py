@@ -68,7 +68,7 @@ class Paginator:
         msg = None
 
         while True:
-            tracks = track_list[current_page * per_page : (current_page + 1) * per_page]
+            tracks = track_list[current_page * per_page: (current_page + 1) * per_page]
             embed = self.create_embed(tracks, current_page, total_pages)
 
             if not msg:
@@ -91,9 +91,9 @@ class Paginator:
             def check(reaction, user):
                 valid_reactions = [Emojis.FIRST, Emojis.PREV, Emojis.NEXT, Emojis.LAST]
                 return (
-                    user == self.ctx.author
-                    and str(reaction.emoji) in valid_reactions
-                    and reaction.message.id == msg.id
+                        user == self.ctx.author
+                        and str(reaction.emoji) in valid_reactions
+                        and reaction.message.id == msg.id
                 )
 
             try:

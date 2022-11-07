@@ -47,14 +47,9 @@ class Owner(commands.Cog):
         else:
             await ctx.send('**`SUCCESS`**')
 
-    @commands.command(name='getBotPing', hidden=True)
-    @commands.is_owner()
-    async def getBotPing(self, ctx):
-        await ctx.send("The bot's ping is {0} ms".format(round(self.bot.latency, 1)))
-
     @commands.command(name='deleteMsg', hidden=True)
     @commands.is_owner()
-    async def deleteMessage(self, ctx, delete_count=1):
+    async def delete_message(self, ctx, delete_count=1):
         channel = ctx.message.channel
         messages = []
         async for message in channel.history(limit=delete_count):
@@ -64,8 +59,8 @@ class Owner(commands.Cog):
 
     @commands.command(name='ping', hidden=True)
     @commands.guild_only()
-    async def _ping(self, ctx):
-        await ctx.send(f"My ping is: {round(self.bot.latency * 1000)} ms")
+    async def ping(self, ctx):
+        await ctx.send(f"Bot's ping is: {round(self.bot.latency * 1000)} ms")
 
 
 async def setup(bot):

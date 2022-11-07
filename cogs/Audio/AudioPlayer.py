@@ -45,7 +45,7 @@ class AudioPlayer(Player):
         await self.play(track)
         await self.invoke_player(view)
 
-    async def set_loop(self, loop_type: str) -> None:
+    async def set_loop(self, loop_type: str):
         if not self.is_playing():
             raise NothingIsPlaying("Player is not playing any track. Can't loop")
 
@@ -70,7 +70,7 @@ class AudioPlayer(Player):
 
         return self.loop
 
-    async def invoke_player(self, view, ctx: commands.Context = None) -> None:
+    async def create_embed(self):
         track = self.source
 
         if not track:
@@ -108,9 +108,24 @@ class AudioPlayer(Player):
         if next_song:
             embed.add_field(name="Next Song", value=next_song, inline=False)
 
+        return embed
+
+    async def invoke_player(self, view=None, ctx: commands.Context = None) -> None:
+
+        embed = await self.create_embed()
+
         if not ctx:
-            message = await self.bound_channel.send(embed=embed, view=view)
+            if view:
+                message = await self.bound_channel.send(embed=embed, view=view)
+                self.message_menu = message.id
+                return
+            else:
+                await self.bound_channel.send(embed=embed)
+
+        if view:
+            message = await ctx.send(embed=embed, view=view)
             self.message_menu = message.id
             return
+        else:
+            await ctx.send(embed=embed)
 
-        await ctx.send(embed=embed, view=view)

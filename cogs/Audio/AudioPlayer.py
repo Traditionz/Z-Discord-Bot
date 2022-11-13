@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import os
 
 import async_timeout
@@ -8,17 +9,19 @@ from wavelink import Player
 
 from cogs.Audio.Classes import Loop
 from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying
+from cogs.Audio.MusicQueue import MusicQueue
 
 
 class AudioPlayer(Player):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.queue = asyncio.Queue()
+        self.queue = MusicQueue()
         self.loop = Loop.NONE  # CURRENT, PLAYLIST
         self.bound_channel = None
         self.track_provider = "yt"
         self.message_menu = None
+        self.current_track = None
 
     async def destroy(self) -> None:
         self.queue = None
@@ -30,7 +33,7 @@ class AudioPlayer(Player):
         if self.is_playing():
             return
 
-        timeout = int(os.getenv("DISMUSIC_TIMEOUT", 300))
+        timeout = 300
 
         try:
             with async_timeout.timeout(timeout):
@@ -42,6 +45,7 @@ class AudioPlayer(Player):
             return
 
         self._source = track
+        self.current_track = copy.deepcopy(track)
         await self.play(track)
         await self.invoke_player(view)
 
@@ -110,6 +114,7 @@ class AudioPlayer(Player):
 
         return embed
 
+    # TODO: FIX THIS, and add previous button to menu
     async def invoke_player(self, view=None, ctx: commands.Context = None) -> None:
 
         embed = await self.create_embed()

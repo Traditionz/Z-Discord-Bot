@@ -191,6 +191,29 @@ class Music(commands.Cog):
             await player.set_pause(True)
             #await ctx.send('⏸ | Paused')
 
+    @commands.command(aliases=["prev"])
+    @voice_channel_player()
+    async def previous(self, ctx: commands.Context):
+        """Goes to previous song in the playlist."""
+        player: AudioPlayer = ctx.voice_client
+
+        if player.queue.is_empty_stack():
+            return await ctx.send("No previous song.")
+
+        if player.loop == "PLAYLIST":
+            player.queue.pop()
+
+        # Store current song.
+        current_song = player.source
+
+        # Add current song to the front of the queue.
+        player.queue.appendLeft(current_song)
+
+        # Add the previous song to the front of the queue.
+        player.queue.appendLeft(player.queue.get_prev())
+
+        await player.stop()
+
     @commands.command()
     @voice_channel_player()
     async def skip(self, ctx: commands.Context):
@@ -257,11 +280,22 @@ class Music(commands.Cog):
     """
 
     async def handle_end_stuck_exception(self, player: AudioPlayer, track: wavelink.abc.Playable):
+        # Check if the looped stock is already in the played stack.
+        prev_song = player.queue.show_prev()
+
+        # Don't use track, current_track is a deep copy of a song from the beginning
+        if prev_song == 0:
+            player.queue.add_to_prev(player.current_track)
+        else:
+            if prev_song.id != track.id:
+                player.queue.add_to_prev(player.current_track)
+
         if player.loop == Loop.CURRENT:
             return await player.play(track)
 
         if player.loop == Loop.PLAYLIST:
             await player.queue.put(track)
+
         player._source = None
         await player.do_next()
 

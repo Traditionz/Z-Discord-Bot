@@ -171,6 +171,7 @@ class Music(commands.Cog):
     async def stop(self, ctx: commands.Context):
         """Stop the player"""
         player: AudioPlayer = ctx.voice_client
+        await self.reset_menu(ctx)
 
         await player.destroy()
         #await ctx.send("Stopped the player :stop_button: ")
@@ -185,9 +186,11 @@ class Music(commands.Cog):
             return await ctx.send('Not playing.')
 
         if player.is_paused():
+            player.pause_status = False
             await player.set_pause(False)
             #await ctx.send('⏯ | Resumed')
         else:
+            player.pause_status = True
             await player.set_pause(True)
             #await ctx.send('⏸ | Paused')
 
@@ -197,7 +200,7 @@ class Music(commands.Cog):
         """Goes to previous song in the playlist."""
         player: AudioPlayer = ctx.voice_client
 
-        if player.queue.is_empty_stack():
+        if player.stack.is_empty_stack():
             return await ctx.send("No previous song.")
 
         if player.loop == "PLAYLIST":
@@ -210,7 +213,7 @@ class Music(commands.Cog):
         player.queue.appendLeft(current_song)
 
         # Add the previous song to the front of the queue.
-        player.queue.appendLeft(player.queue.get_prev())
+        player.queue.appendLeft(player.stack.get_prev())
 
         await player.stop()
 
@@ -273,7 +276,7 @@ class Music(commands.Cog):
     async def now_playing(self, ctx: commands.Context):
         """Currently playing song information"""
         player: AudioPlayer = ctx.voice_client
-        await player.invoke_player(ctx)
+        await player.display_player(ctx)
 
     """
     Events
@@ -281,14 +284,14 @@ class Music(commands.Cog):
 
     async def handle_end_stuck_exception(self, player: AudioPlayer, track: wavelink.abc.Playable):
         # Check if the looped stock is already in the played stack.
-        prev_song = player.queue.show_prev()
+        prev_song = player.stack.show_prev()
 
         # Don't use track, current_track is a deep copy of a song from the beginning
         if prev_song == 0:
-            player.queue.add_to_prev(player.current_track)
+            player.stack.add_to_prev(player.current_track)
         else:
             if prev_song.id != track.id:
-                player.queue.add_to_prev(player.current_track)
+                player.stack.add_to_prev(player.current_track)
 
         if player.loop == Loop.CURRENT:
             return await player.play(track)
@@ -341,48 +344,41 @@ class Music(commands.Cog):
     def create_menu(self, ctx):
         player: AudioPlayer = ctx.voice_client
 
-        # async def previous_call(interaction: discord.Interaction):
-        #     await interaction.response.send_message("Hi!")
-        #
-        # previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
-        # previous.callback = previous_call
+        async def previous_call(interaction: discord.Interaction):
+            await ctx.invoke(self.previous)
+            await self.reset_menu(ctx)
+            await player.display_player(self.create_menu(ctx))
 
-        async def resume_call(interaction: discord.Interaction):
+        previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
+        previous.callback = previous_call
+
+        async def play_pause_call(interaction: discord.Interaction):
             await ctx.invoke(self.pause)
             await self.reset_menu(ctx)
-            await player.invoke_player(self.create_menu(ctx))
+            await player.display_player(self.create_menu(ctx))
 
-        resume = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY)
-        resume.callback = resume_call
-
-        async def pause_call(interaction: discord.Interaction):
-            await ctx.invoke(self.pause)
-            await self.reset_menu(ctx)
-            await player.invoke_player(self.create_menu(ctx))
-
-        pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PAUSE)
-        pause.callback = pause_call
+        play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
+        play_pause.callback = play_pause_call
 
         async def skip_call(interaction: discord.Interaction):
-            await self.skip()
+            await ctx.invoke(self.skip)
             await self.reset_menu(ctx)
-            await player.invoke_player(self.create_menu(ctx))
+            await player.display_player(self.create_menu(ctx))
 
-        skip = Button(style=discord.ButtonStyle.green, emoji=Emojis.SKIP)
+        skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
         skip.callback = skip_call
 
         async def stop_call(interaction: discord.Interaction):
-            await self.stop()
+            await ctx.invoke(self.stop)
             await self.reset_menu(ctx)
-            await player.invoke_player(self.create_menu(ctx))
+            await player.display_player(self.create_menu(ctx))
 
         stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
         stop.callback = stop_call
 
         view = View()
-        # view.add_item(previous)
-        view.add_item(resume)
-        view.add_item(pause)
+        view.add_item(previous)
+        view.add_item(play_pause)
         view.add_item(skip)
         view.add_item(stop)
         return view

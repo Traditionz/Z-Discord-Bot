@@ -1,6 +1,5 @@
 import asyncio
 import copy
-import os
 
 import async_timeout
 import discord
@@ -9,6 +8,7 @@ from wavelink import Player
 
 from cogs.Audio.Classes import Loop
 from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying
+from cogs.Audio.MusicStack import MusicStack
 from cogs.Audio.MusicQueue import MusicQueue
 
 
@@ -16,14 +16,24 @@ class AudioPlayer(Player):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        # Contains played or skipped songs.
+        self.stack = MusicStack()
+
+        # Contains song in the queue.
         self.queue = MusicQueue()
+
         self.loop = Loop.NONE  # CURRENT, PLAYLIST
+        self.pause_status = False
         self.bound_channel = None
         self.track_provider = "yt"
+
+        # Stores id of current menu
         self.message_menu = None
+
         self.current_track = None
 
     async def destroy(self) -> None:
+        self.stack = None
         self.queue = None
 
         await super().stop()
@@ -47,7 +57,7 @@ class AudioPlayer(Player):
         self._source = track
         self.current_track = copy.deepcopy(track)
         await self.play(track)
-        await self.invoke_player(view)
+        await self.display_player(view)
 
     async def set_loop(self, loop_type: str):
         if not self.is_playing():
@@ -114,8 +124,8 @@ class AudioPlayer(Player):
 
         return embed
 
-    # TODO: FIX THIS, and add previous button to menu
-    async def invoke_player(self, view=None, ctx: commands.Context = None) -> None:
+    # TODO: FIX THIS
+    async def display_player(self, view=None, ctx: commands.Context = None) -> None:
 
         embed = await self.create_embed()
 
@@ -125,7 +135,7 @@ class AudioPlayer(Player):
                 self.message_menu = message.id
                 return
             else:
-                await self.bound_channel.send(embed=embed)
+                return await self.bound_channel.send(embed=embed)
 
         if view:
             message = await ctx.send(embed=embed, view=view)

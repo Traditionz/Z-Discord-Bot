@@ -341,6 +341,7 @@ class Music(commands.Cog):
 
         await channel.delete_messages(messages)
 
+    # TODO: MENU should be created in AudioPlayer, not here
     def create_menu(self, ctx):
         player: AudioPlayer = ctx.voice_client
 

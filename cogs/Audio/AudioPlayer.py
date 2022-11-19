@@ -124,7 +124,7 @@ class AudioPlayer(Player):
 
         return embed
 
-    # TODO: FIX THIS
+    # TODO: FIX THIS - Display player should include buttons after the track ends.
     async def display_player(self, view=None, ctx: commands.Context = None) -> None:
 
         embed = await self.create_embed()

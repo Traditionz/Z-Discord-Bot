@@ -213,7 +213,9 @@ class Music(commands.Cog):
         player.queue.appendLeft(current_song)
 
         # Add the previous song to the front of the queue.
-        player.queue.appendLeft(player.stack.get_prev())
+        player.queue.appendLeft(player.stack.remove_prev())
+
+        player.current_track = None
 
         await player.stop()
 

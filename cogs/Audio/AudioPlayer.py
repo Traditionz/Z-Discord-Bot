@@ -5,7 +5,6 @@ import async_timeout
 import discord
 import wavelink
 from discord.ext import commands
-from discord.player import AudioPlayer
 from discord.ui import View, Button
 from wavelink import Player
 
@@ -37,6 +36,7 @@ class AudioPlayer(Player):
 
         # Stores the ctx of the bot
         self.ctx = None
+        self.normal_next = True
 
     async def destroy(self) -> None:
         self.stack = None
@@ -63,7 +63,8 @@ class AudioPlayer(Player):
         self._source = track
         self.current_track = copy.deepcopy(track)
         await self.play(track)
-        await self.display_player(view)
+        if self.normal_next:
+            await self.display_player(view)
 
     async def set_loop(self, loop_type: str):
         if not self.is_playing():
@@ -133,10 +134,11 @@ class AudioPlayer(Player):
     def create_menu(self, ctx):
         # Used to update handle stuck exception's context
         self.ctx = ctx
-
         player: AudioPlayer = ctx.voice_client
 
         async def previous_call(interaction: discord.Interaction):
+            #self.is_prev_type = True
+            self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
             await self.reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
@@ -153,6 +155,7 @@ class AudioPlayer(Player):
         play_pause.callback = play_pause_call
 
         async def skip_call(interaction: discord.Interaction):
+            self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("skip"))
             await self.reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
@@ -191,11 +194,14 @@ class AudioPlayer(Player):
         prev_song = self.stack.show_prev()
 
         # Don't use track, current_track is a deep copy of a song from the beginning
-        if prev_song == 0:
+        if self.current_track and prev_song == 0:
             self.stack.add_to_prev(self.current_track)
         else:
-            if prev_song.id != track.id:
-                self.stack.add_to_prev(self.current_track)
+            # When hitting previous, current song is set to None, we don't add None types of the stack
+            if self.current_track is not None:
+                # Don't add duplicated songs to the stack
+                if prev_song.id != self.current_track.id:
+                    self.stack.add_to_prev(self.current_track)
 
         if self.loop == Loop.CURRENT:
             return await self.play(track)
@@ -210,18 +216,17 @@ class AudioPlayer(Player):
 
         embed = await self.create_embed()
 
-        if not ctx:
-            if view:
+        # If play next is triggered by skip or prev
+        if not self.normal_next:
+            if not view:
+                await self.bound_channel.send(embed=embed)
+            else:
                 message = await self.bound_channel.send(embed=embed, view=view)
                 self.message_menu = message.id
                 return
-            # else:
-            #     return await self.bound_channel.send(embed=embed)
 
+        # If play next is triggered normally
         if view:
-            message = await ctx.send(embed=embed, view=view)
+            message = await self.bound_channel.send(embed=embed, view=view)
             self.message_menu = message.id
             return
-        else:
-            await ctx.send(embed=embed)
-

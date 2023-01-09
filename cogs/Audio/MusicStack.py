@@ -7,7 +7,7 @@ class MusicStack:
     def add_to_prev(self, song):
         self.__prev_stack.append(song)
 
-    def get_prev(self):
+    def remove_prev(self):
         return self.__prev_stack.pop()
 
     def show_prev(self):

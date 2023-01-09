@@ -3,7 +3,9 @@ import copy
 
 import async_timeout
 import discord
+import wavelink
 from discord.ext import commands
+from discord.player import AudioPlayer
 from discord.ui import View, Button
 from wavelink import Player
 
@@ -32,6 +34,9 @@ class AudioPlayer(Player):
         self.message_menu = None
 
         self.current_track = None
+
+        # Stores the ctx of the bot
+        self.ctx = None
 
     async def destroy(self) -> None:
         self.stack = None
@@ -126,6 +131,9 @@ class AudioPlayer(Player):
         return embed
 
     def create_menu(self, ctx):
+        # Used to update handle stuck exception's context
+        self.ctx = ctx
+
         player: AudioPlayer = ctx.voice_client
 
         async def previous_call(interaction: discord.Interaction):
@@ -178,7 +186,26 @@ class AudioPlayer(Player):
 
         await channel.delete_messages(messages)
 
-    # TODO: FIX THIS - Display player should include buttons after the track ends.
+    async def handle_end_stuck_exception(self, track: wavelink.abc.Playable):
+        # Check if the looped stock is already in the played stack.
+        prev_song = self.stack.show_prev()
+
+        # Don't use track, current_track is a deep copy of a song from the beginning
+        if prev_song == 0:
+            self.stack.add_to_prev(self.current_track)
+        else:
+            if prev_song.id != track.id:
+                self.stack.add_to_prev(self.current_track)
+
+        if self.loop == Loop.CURRENT:
+            return await self.play(track)
+
+        if self.loop == Loop.PLAYLIST:
+            await self.queue.put(track)
+
+        self._source = None
+        await self.play_next(self.create_menu(self.ctx))
+
     async def display_player(self, view=None, ctx: commands.Context = None) -> None:
 
         embed = await self.create_embed()
@@ -188,8 +215,8 @@ class AudioPlayer(Player):
                 message = await self.bound_channel.send(embed=embed, view=view)
                 self.message_menu = message.id
                 return
-            else:
-                return await self.bound_channel.send(embed=embed)
+            # else:
+            #     return await self.bound_channel.send(embed=embed)
 
         if view:
             message = await ctx.send(embed=embed, view=view)

@@ -281,7 +281,6 @@ class Music(commands.Cog):
     """
     Events
     """
-
     async def handle_end_stuck_exception(self, player: AudioPlayer, track: wavelink.abc.Playable):
         # Check if the looped stock is already in the played stack.
         prev_song = player.stack.show_prev()
@@ -304,15 +303,15 @@ class Music(commands.Cog):
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
-        await self.handle_end_stuck_exception(player, track)
+        await player.handle_end_stuck_exception(track)
 
     @commands.Cog.listener()
     async def on_wavelink_track_exception(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
-        await self.handle_end_stuck_exception(player, track)
+        await player.handle_end_stuck_exception(track)
 
     @commands.Cog.listener()
     async def on_wavelink_track_stuck(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
-        await self.handle_end_stuck_exception(player, track)
+        await player.handle_end_stuck_exception(track)
 
     @commands.Cog.listener()
     async def on_command_error(self, ctx, error):

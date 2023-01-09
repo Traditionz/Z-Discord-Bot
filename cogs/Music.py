@@ -88,7 +88,7 @@ class Music(commands.Cog):
             await player.queue.put(track)
 
         if not player.is_playing():
-            await player.do_next(self.create_menu(ctx))
+            await player.play_next(player.create_menu(ctx))
 
     async def start_nodes(self):
         await self.bot.wait_until_ready()
@@ -171,7 +171,7 @@ class Music(commands.Cog):
     async def stop(self, ctx: commands.Context):
         """Stop the player"""
         player: AudioPlayer = ctx.voice_client
-        await self.reset_menu(ctx)
+        await player.reset_menu(ctx)
 
         await player.destroy()
         #await ctx.send("Stopped the player :stop_button: ")
@@ -300,7 +300,7 @@ class Music(commands.Cog):
             await player.queue.put(track)
 
         player._source = None
-        await player.do_next()
+        await player.play_next()
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
@@ -329,60 +329,6 @@ class Music(commands.Cog):
             await ctx.send(error)
         else:
             pass
-
-    async def reset_menu(self, ctx):
-        player: AudioPlayer = ctx.voice_client
-        channel = ctx.message.channel
-        messages = []
-        async for message in channel.history(limit=10):
-            if message.id == player.message_menu:
-                messages.append(message)
-                break
-
-        await channel.delete_messages(messages)
-
-    # TODO: MENU should be created in AudioPlayer, not here
-    def create_menu(self, ctx):
-        player: AudioPlayer = ctx.voice_client
-
-        async def previous_call(interaction: discord.Interaction):
-            await ctx.invoke(self.previous)
-            await self.reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
-
-        previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
-        previous.callback = previous_call
-
-        async def play_pause_call(interaction: discord.Interaction):
-            await ctx.invoke(self.pause)
-            await self.reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
-
-        play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
-        play_pause.callback = play_pause_call
-
-        async def skip_call(interaction: discord.Interaction):
-            await ctx.invoke(self.skip)
-            await self.reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
-
-        skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
-        skip.callback = skip_call
-
-        async def stop_call(interaction: discord.Interaction):
-            await ctx.invoke(self.stop)
-            await self.reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
-
-        stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
-        stop.callback = stop_call
-
-        view = View()
-        view.add_item(previous)
-        view.add_item(play_pause)
-        view.add_item(skip)
-        view.add_item(stop)
-        return view
 
 
 async def setup(bot):

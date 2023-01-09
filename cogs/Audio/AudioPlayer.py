@@ -4,9 +4,10 @@ import copy
 import async_timeout
 import discord
 from discord.ext import commands
+from discord.ui import View, Button
 from wavelink import Player
 
-from cogs.Audio.Classes import Loop
+from cogs.Audio.Classes import Loop, Emojis
 from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying
 from cogs.Audio.MusicStack import MusicStack
 from cogs.Audio.MusicQueue import MusicQueue
@@ -39,7 +40,7 @@ class AudioPlayer(Player):
         await super().stop()
         await super().disconnect()
 
-    async def do_next(self, view=None) -> None:
+    async def play_next(self, view=None) -> None:
         if self.is_playing():
             return
 
@@ -123,6 +124,59 @@ class AudioPlayer(Player):
             embed.add_field(name="Next Song", value=next_song, inline=False)
 
         return embed
+
+    def create_menu(self, ctx):
+        player: AudioPlayer = ctx.voice_client
+
+        async def previous_call(interaction: discord.Interaction):
+            await ctx.invoke(ctx.bot.get_command("previous"))
+            await self.reset_menu(ctx)
+            await player.display_player(self.create_menu(ctx))
+
+        previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
+        previous.callback = previous_call
+
+        async def play_pause_call(interaction: discord.Interaction):
+            await ctx.invoke(ctx.bot.get_command("pause"))
+            await self.reset_menu(ctx)
+            await player.display_player(self.create_menu(ctx))
+
+        play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
+        play_pause.callback = play_pause_call
+
+        async def skip_call(interaction: discord.Interaction):
+            await ctx.invoke(ctx.bot.get_command("skip"))
+            await self.reset_menu(ctx)
+            await player.display_player(self.create_menu(ctx))
+
+        skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
+        skip.callback = skip_call
+
+        async def stop_call(interaction: discord.Interaction):
+            await ctx.invoke(ctx.bot.get_command("stop"))
+            await self.reset_menu(ctx)
+            await player.display_player(self.create_menu(ctx))
+
+        stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
+        stop.callback = stop_call
+
+        view = View()
+        view.add_item(previous)
+        view.add_item(play_pause)
+        view.add_item(skip)
+        view.add_item(stop)
+        return view
+
+    async def reset_menu(self, ctx):
+        player: AudioPlayer = ctx.voice_client
+        channel = ctx.message.channel
+        messages = []
+        async for message in channel.history(limit=10):
+            if message.id == player.message_menu:
+                messages.append(message)
+                break
+
+        await channel.delete_messages(messages)
 
     # TODO: FIX THIS - Display player should include buttons after the track ends.
     async def display_player(self, view=None, ctx: commands.Context = None) -> None:

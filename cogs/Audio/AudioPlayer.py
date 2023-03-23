@@ -1,7 +1,9 @@
 import asyncio
 import copy
 
+import aiohttp
 import async_timeout
+import datetime as dt
 import discord
 import wavelink
 from discord.ext import commands
@@ -9,10 +11,11 @@ from discord.ui import View, Button
 from wavelink import Player
 
 from cogs.Audio.Classes import Loop, Emojis
-from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying
+from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying, NoLyricsFound
 from cogs.Audio.MusicQueue import MusicQueue
 from cogs.Audio.MusicStack import MusicStack
 
+LYRICS_URL = "https://some-random-api.ml/lyrics?title="
 
 class AudioPlayer(Player):
     def __init__(self, *args, **kwargs):
@@ -229,3 +232,25 @@ class AudioPlayer(Player):
             message = await self.bound_channel.send(embed=embed, view=view)
             self.message_menu = message.id
             return
+
+    async def get_lyrics(self, ctx):
+        async with ctx.typing():
+            async with aiohttp.request("GET", LYRICS_URL + self.current_track.title, headers={}) as r:
+                if not 200 <= r.status <= 299:
+                    raise NoLyricsFound
+
+                data = await r.json()
+
+                if len(data["lyrics"]) > 5000:
+                    return await ctx.send(f"<{data['links']['genius']}>")
+
+                embed = discord.Embed(
+                    title=data["title"],
+                    description=data["lyrics"],
+                    colour=ctx.author.colour,
+                    timestamp=dt.datetime.utcnow(),
+                )
+                embed.set_thumbnail(url=data["thumbnail"]["genius"])
+                embed.set_author(name=data["author"])
+                await ctx.send(embed=embed)
+

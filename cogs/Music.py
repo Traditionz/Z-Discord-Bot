@@ -247,7 +247,8 @@ class Music(commands.Cog):
     @voice_channel_player()
     async def lyrics(self, ctx: commands.Context):
         # TODO
-        return
+        player: AudioPlayer = ctx.voice_client
+        await player.get_lyrics(ctx)
 
     @commands.command()
     @voice_channel_player()

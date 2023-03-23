@@ -35,3 +35,9 @@ class InvalidLoopMode(CheckFailure):
     """Invalid loop mode"""
 
     pass
+
+
+class NoLyricsFound(CheckFailure):
+    """No Lyrics Found"""
+
+    pass

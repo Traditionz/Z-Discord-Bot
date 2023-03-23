@@ -248,7 +248,6 @@ class AudioPlayer(Player):
                     title=data["title"],
                     description=data["lyrics"],
                     colour=ctx.author.colour,
-                    timestamp=dt.datetime.utcnow(),
                 )
                 embed.set_thumbnail(url=data["thumbnail"]["genius"])
                 embed.set_author(name=data["author"])

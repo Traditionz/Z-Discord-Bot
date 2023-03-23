@@ -1,24 +1,23 @@
 import asyncio
 
 import async_timeout
-import discord
 import wavelink
-from discord import ClientException, Interaction
+from discord import ClientException
 from discord.ext import commands
-from discord.ui import View, Button
 from wavelink import (LavalinkException, LoadTrackError, SoundCloudTrack,
                       YouTubeMusicTrack, YouTubePlaylist, YouTubeTrack)
 from wavelink.ext.spotify import SpotifyTrack
 
-from cogs.Audio.Classes import Provider, Loop, Emojis
+from cogs.Audio.AudioPlayer import AudioPlayer
 from cogs.Audio.Checks import voice_channel_player, voice_connected
+from cogs.Audio.Classes import Provider, Loop
 from cogs.Audio.Errors import (MustBeSameChannel, InvalidLoopMode, NotConnectedToVoice, PlayerNotConnected, \
                                NothingIsPlaying, NotEnoughSong)
 from cogs.Audio.Paginator import Paginator
-from cogs.Audio.AudioPlayer import AudioPlayer
 
 
 class Music(commands.Cog):
+
     """Music commands"""
 
     def __init__(self, bot):
@@ -234,8 +233,26 @@ class Music(commands.Cog):
 
     @commands.command()
     @voice_channel_player()
+    async def jump(self, ctx: commands.Context):
+        # TODO
+        return
+
+    @commands.command()
+    @voice_channel_player()
+    async def remove(self, ctx: commands.Context):
+        # TODO
+        return
+
+    @commands.command()
+    @voice_channel_player()
+    async def lyrics(self, ctx: commands.Context):
+        # TODO
+        return
+
+    @commands.command()
+    @voice_channel_player()
     async def seek(self, ctx: commands.Context, seconds: int):
-        """Seek the player backward or forward"""
+        """Skip x amount of seconds forward or backward"""
         player: AudioPlayer = ctx.voice_client
 
         if player.is_playing():
@@ -276,32 +293,13 @@ class Music(commands.Cog):
     @commands.command(aliases=["np"])
     @voice_channel_player()
     async def now_playing(self, ctx: commands.Context):
-        """Currently playing song information"""
+        """Current song information"""
         player: AudioPlayer = ctx.voice_client
         await player.display_player(ctx)
 
     """
     Events
     """
-    async def handle_end_stuck_exception(self, player: AudioPlayer, track: wavelink.abc.Playable):
-        # Check if the looped stock is already in the played stack.
-        prev_song = player.stack.show_prev()
-
-        # Don't use track, current_track is a deep copy of a song from the beginning
-        if prev_song == 0:
-            player.stack.add_to_prev(player.current_track)
-        else:
-            if prev_song.id != track.id:
-                player.stack.add_to_prev(player.current_track)
-
-        if player.loop == Loop.CURRENT:
-            return await player.play(track)
-
-        if player.loop == Loop.PLAYLIST:
-            await player.queue.put(track)
-
-        player._source = None
-        await player.play_next()
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, player: AudioPlayer, track: wavelink.Track, *args, **kwargs):
@@ -330,7 +328,6 @@ class Music(commands.Cog):
             await ctx.send(error)
         else:
             pass
-
 
 async def setup(bot):
     await bot.add_cog(Music(bot))

@@ -10,8 +10,8 @@ from wavelink import Player
 
 from cogs.Audio.Classes import Loop, Emojis
 from cogs.Audio.Errors import InvalidLoopMode, NotEnoughSong, NothingIsPlaying
-from cogs.Audio.MusicStack import MusicStack
 from cogs.Audio.MusicQueue import MusicQueue
+from cogs.Audio.MusicStack import MusicStack
 
 
 class AudioPlayer(Player):
@@ -116,7 +116,7 @@ class AudioPlayer(Player):
             value=f"{int(track.length // 60)}:{int(track.length % 60)}",
         )
         embed.add_field(name="Looping", value=self.loop)
-        embed.add_field(name="Status", value=("Playing" if self.is_playing() else "Paused"))
+        embed.add_field(name="Status", value="Paused" if self._paused else "Playing")
 
         next_song = ""
 
@@ -137,7 +137,6 @@ class AudioPlayer(Player):
         player: AudioPlayer = ctx.voice_client
 
         async def previous_call(interaction: discord.Interaction):
-            #self.is_prev_type = True
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
             await self.reset_menu(ctx)
@@ -197,7 +196,7 @@ class AudioPlayer(Player):
         if self.current_track and prev_song == 0:
             self.stack.add_to_prev(self.current_track)
         else:
-            # When hitting previous, current song is set to None, we don't add None types of the stack
+            # When hitting previous, current song is set to None, we don't add None types to the stack
             if self.current_track is not None:
                 # Don't add duplicated songs to the stack
                 if prev_song.id != self.current_track.id:

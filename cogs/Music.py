@@ -233,9 +233,18 @@ class Music(commands.Cog):
 
     @commands.command()
     @voice_channel_player()
-    async def jump(self, ctx: commands.Context):
-        # TODO
-        return
+    async def jump(self, ctx: commands.Context, num: int):
+        """Skip to next song in the queue."""
+        # if num < 0:
+        #     return await ctx.send("Can't jump to negative values.")
+        #
+        # if num == 1:
+        #     return await ctx.invoke(self.skip)
+        #
+        # player: AudioPlayer = ctx.voice_client
+        # player.normal_next = False
+        # for i in range(num - 2):
+        #     await player.stop()
 
     @commands.command()
     @voice_channel_player()
@@ -246,7 +255,7 @@ class Music(commands.Cog):
     @commands.command()
     @voice_channel_player()
     async def lyrics(self, ctx: commands.Context):
-        # TODO
+        """Display lyrics of the current song."""
         player: AudioPlayer = ctx.voice_client
         await player.get_lyrics(ctx)
 

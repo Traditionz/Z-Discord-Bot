@@ -87,7 +87,7 @@ class Music(commands.Cog):
             await player.queue.put(track)
 
         if not player.is_playing():
-            await player.play_next(player.create_menu(ctx))
+            await player.initialize_player(player.create_menu(ctx))
 
     async def start_nodes(self):
         await self.bot.wait_until_ready()
@@ -235,16 +235,17 @@ class Music(commands.Cog):
     @voice_channel_player()
     async def jump(self, ctx: commands.Context, num: int):
         """Skip to next song in the queue."""
-        # if num < 0:
-        #     return await ctx.send("Can't jump to negative values.")
-        #
-        # if num == 1:
-        #     return await ctx.invoke(self.skip)
-        #
-        # player: AudioPlayer = ctx.voice_client
-        # player.normal_next = False
-        # for i in range(num - 2):
-        #     await player.stop()
+        if num < 0:
+            return await ctx.send("Can't jump to negative values.")
+
+        if num == 0:
+            return await ctx.invoke(self.skip)
+
+        player: AudioPlayer = ctx.voice_client
+        await player.jump_to_track(num)
+        await player.stop()
+
+
 
     @commands.command()
     @voice_channel_player()

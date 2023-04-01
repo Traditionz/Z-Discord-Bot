@@ -3,7 +3,6 @@ import copy
 
 import aiohttp
 import async_timeout
-import datetime as dt
 import discord
 import wavelink
 from discord.ext import commands
@@ -16,6 +15,19 @@ from cogs.Audio.MusicQueue import MusicQueue
 from cogs.Audio.MusicStack import MusicStack
 
 LYRICS_URL = "https://some-random-api.ml/lyrics?title="
+
+
+async def reset_menu(ctx):
+    player: AudioPlayer = ctx.voice_client
+    channel = ctx.message.channel
+    messages = []
+    async for message in channel.history(limit=10):
+        if message.id == player.message_menu:
+            messages.append(message)
+            break
+
+    await channel.delete_messages(messages)
+
 
 class AudioPlayer(Player):
     def __init__(self, *args, **kwargs):
@@ -48,10 +60,40 @@ class AudioPlayer(Player):
         await super().stop()
         await super().disconnect()
 
-    async def play_next(self, view=None) -> None:
-        if self.is_playing():
-            return
+    async def initialize_player(self, view=None):
+        track = await self.get_next_track()
 
+        if track is not None:
+            self._source = track
+            self.current_track = copy.deepcopy(track)
+            await self.play(track)
+
+        if self.normal_next:
+            await self.display_player(view)
+
+    async def update_history(self):
+        # Check if the looped song is already in the played stack.
+        prev_song = self.stack.show_prev()
+
+        # Don't use track, current_track is a deep copy of a song from the beginning
+        if self.current_track and prev_song == 0:
+            self.stack.add_to_prev(self.current_track)
+        else:
+            # When hitting previous, current song is set to None, we don't add None types to the stack
+            if self.current_track is not None:
+                # Don't add duplicated songs to the stack
+                if prev_song.id != self.current_track.id:
+                    self.stack.add_to_prev(self.current_track)
+
+    async def jump_to_track(self, num):
+        for i in range(num - 1):
+            track = await self.get_next_track()
+            if track is not None:
+                self._source = track
+                self.current_track = copy.deepcopy(track)
+            await self.update_history()
+
+    async def get_next_track(self):
         timeout = 300
 
         try:
@@ -60,14 +102,9 @@ class AudioPlayer(Player):
         except asyncio.TimeoutError:
             if not self.is_playing():
                 await self.destroy()
-
             return
 
-        self._source = track
-        self.current_track = copy.deepcopy(track)
-        await self.play(track)
-        if self.normal_next:
-            await self.display_player(view)
+        return track
 
     async def set_loop(self, loop_type: str):
         if not self.is_playing():
@@ -142,7 +179,7 @@ class AudioPlayer(Player):
         async def previous_call(interaction: discord.Interaction):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
-            await self.reset_menu(ctx)
+            await reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
 
         previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
@@ -150,7 +187,7 @@ class AudioPlayer(Player):
 
         async def play_pause_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("pause"))
-            await self.reset_menu(ctx)
+            await reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
 
         play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
@@ -159,7 +196,7 @@ class AudioPlayer(Player):
         async def skip_call(interaction: discord.Interaction):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("skip"))
-            await self.reset_menu(ctx)
+            await reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
 
         skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
@@ -167,7 +204,7 @@ class AudioPlayer(Player):
 
         async def stop_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("stop"))
-            await self.reset_menu(ctx)
+            await reset_menu(ctx)
             await player.display_player(self.create_menu(ctx))
 
         stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
@@ -180,31 +217,8 @@ class AudioPlayer(Player):
         view.add_item(stop)
         return view
 
-    async def reset_menu(self, ctx):
-        player: AudioPlayer = ctx.voice_client
-        channel = ctx.message.channel
-        messages = []
-        async for message in channel.history(limit=10):
-            if message.id == player.message_menu:
-                messages.append(message)
-                break
-
-        await channel.delete_messages(messages)
-
     async def handle_end_stuck_exception(self, track: wavelink.abc.Playable):
-        # Check if the looped stock is already in the played stack.
-        prev_song = self.stack.show_prev()
-
-        # Don't use track, current_track is a deep copy of a song from the beginning
-        if self.current_track and prev_song == 0:
-            self.stack.add_to_prev(self.current_track)
-        else:
-            # When hitting previous, current song is set to None, we don't add None types to the stack
-            if self.current_track is not None:
-                # Don't add duplicated songs to the stack
-                if prev_song.id != self.current_track.id:
-                    self.stack.add_to_prev(self.current_track)
-
+        await self.update_history()
         if self.loop == Loop.CURRENT:
             return await self.play(track)
 
@@ -212,7 +226,7 @@ class AudioPlayer(Player):
             await self.queue.put(track)
 
         self._source = None
-        await self.play_next(self.create_menu(self.ctx))
+        await self.initialize_player(self.create_menu(self.ctx))
 
     async def display_player(self, view=None, ctx: commands.Context = None) -> None:
 
@@ -252,6 +266,3 @@ class AudioPlayer(Player):
                 embed.set_thumbnail(url=data["thumbnail"]["genius"])
                 embed.set_author(name=data["author"])
                 await ctx.send(embed=embed)
-
-
-

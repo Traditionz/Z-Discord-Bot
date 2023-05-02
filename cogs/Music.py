@@ -77,14 +77,14 @@ class Music(commands.Cog):
         if isinstance(tracks, YouTubePlaylist):
             tracks = tracks.tracks
             for track in tracks:
-                await player.queue.put(track)
+                await player.music_queue.put(track)
 
             await msg.edit(content=f"Added `{len(tracks)}` songs to queue. ")
         else:
             track = tracks[0]
 
             await msg.edit(content=f"Added `{track.title}` to queue. ")
-            await player.queue.put(track)
+            await player.music_queue.put(track)
 
         if not player.is_playing():
             await player.initialize_player(player.create_menu(ctx))
@@ -187,11 +187,11 @@ class Music(commands.Cog):
         if player.is_paused():
             player.pause_status = False
             await player.set_pause(False)
-            #await ctx.send('⏯ | Resumed')
+            await ctx.send('⏯ | Resumed')
         else:
             player.pause_status = True
             await player.set_pause(True)
-            #await ctx.send('⏸ | Paused')
+            await ctx.send('⏸ | Paused')
 
     @commands.command(aliases=["prev"])
     @voice_channel_player()
@@ -199,20 +199,20 @@ class Music(commands.Cog):
         """Goes to previous song in the playlist."""
         player: AudioPlayer = ctx.voice_client
 
-        if player.stack.is_empty_stack():
+        if player.music_stack.is_empty_stack():
             return await ctx.send("No previous song.")
 
         if player.loop == "PLAYLIST":
-            player.queue.pop()
+            player.music_queue.pop()
 
         # Store current song.
         current_song = player.source
 
         # Add current song to the front of the queue.
-        player.queue.appendLeft(current_song)
+        player.music_queue.append_left(current_song)
 
         # Add the previous song to the front of the queue.
-        player.queue.appendLeft(player.stack.remove_prev())
+        player.music_queue.append_left(player.music_stack.remove_prev())
 
         player.current_track = None
 
@@ -228,8 +228,6 @@ class Music(commands.Cog):
             player.loop = "NONE"
 
         await player.stop()
-
-        #await ctx.send("Skipped :track_next:")
 
     @commands.command()
     @voice_channel_player()
@@ -250,8 +248,9 @@ class Music(commands.Cog):
     async def remove(self, ctx: commands.Context, num: int):
         if num <= 0:
             return await ctx.send("Can't remove 0 or negative values.")
-        # TODO
-        return
+        player: AudioPlayer = ctx.voice_client
+        song_title = await player.remove_track(num)
+        await ctx.send("Removed from the queue: " + song_title)
 
     @commands.command()
     @voice_channel_player()
@@ -295,7 +294,7 @@ class Music(commands.Cog):
         """Player queue"""
         player: AudioPlayer = ctx.voice_client
 
-        if len(player.queue._queue) < 1:
+        if len(player.music_queue._queue) < 1:
             return await ctx.send("Nothing is in the queue.")
 
         paginator = Paginator(ctx, player)

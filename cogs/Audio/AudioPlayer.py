@@ -34,10 +34,10 @@ class AudioPlayer(Player):
         super().__init__(*args, **kwargs)
 
         # Contains played or skipped songs.
-        self.stack = MusicStack()
+        self.music_stack = MusicStack()
 
         # Contains song in the queue.
-        self.queue = MusicQueue()
+        self.music_queue = MusicQueue()
 
         self.loop = Loop.NONE  # CURRENT, PLAYLIST
         self.pause_status = False
@@ -54,8 +54,8 @@ class AudioPlayer(Player):
         self.normal_next = True
 
     async def destroy(self) -> None:
-        self.stack = None
-        self.queue = None
+        self.music_stack = None
+        self.music_queue = None
 
         await super().stop()
         await super().disconnect()
@@ -73,17 +73,17 @@ class AudioPlayer(Player):
 
     async def update_history(self):
         # Check if the looped song is already in the played stack.
-        prev_song = self.stack.show_prev()
+        prev_song = self.music_stack.show_prev()
 
         # Don't use track, current_track is a deep copy of a song from the beginning
         if self.current_track and prev_song == 0:
-            self.stack.add_to_prev(self.current_track)
+            self.music_stack.add_to_prev(self.current_track)
         else:
             # When hitting previous, current song is set to None, we don't add None types to the stack
             if self.current_track is not None:
                 # Don't add duplicated songs to the stack
                 if prev_song.id != self.current_track.id:
-                    self.stack.add_to_prev(self.current_track)
+                    self.music_stack.add_to_prev(self.current_track)
 
     async def jump_to_track(self, num):
         for i in range(num - 1):
@@ -93,11 +93,20 @@ class AudioPlayer(Player):
                 self.current_track = copy.deepcopy(track)
             await self.update_history()
 
+    async def remove_track(self, num):
+        title = None
+        for count, song in enumerate(self.music_queue.get_queue(), start=1):
+            if count == num:
+                title = song.title
+                self.music_queue.remove(count-1)
+                break
+        return title
+
     async def get_next_track(self):
         timeout = 300
         try:
             with async_timeout.timeout(timeout):
-                track = await self.queue.get()
+                track = await self.music_queue.get()
         except asyncio.TimeoutError:
             if not self.current_track:
                 await self.destroy()
@@ -115,10 +124,10 @@ class AudioPlayer(Player):
             else:
                 loop_type = Loop.TYPES[Loop.TYPES.index(self.loop) + 1]
 
-            if loop_type == "PLAYLIST" and len(self.queue._queue) < 1:
+            if loop_type == "PLAYLIST" and len(self.music_queue.get_queue()) < 1:
                 loop_type = "NONE"
 
-        if loop_type.upper() == "PLAYLIST" and len(self.queue._queue) < 1:
+        if loop_type.upper() == "PLAYLIST" and len(self.music_queue.get_queue()) < 1:
             raise NotEnoughSong(
                 "There must be 2 songs in the queue in order to use the PLAYLIST loop"
             )
@@ -162,8 +171,8 @@ class AudioPlayer(Player):
         if self.loop == "CURRENT":
             next_song = self.source.title
         else:
-            if len(self.queue._queue) > 0:
-                next_song = self.queue._queue[0].title
+            if len(self.music_queue.get_queue()) > 0:
+                next_song = self.music_queue.get_queue()[0].title
 
         if next_song:
             embed.add_field(name="Next Song", value=next_song, inline=False)
@@ -222,7 +231,7 @@ class AudioPlayer(Player):
             return await self.play(track)
 
         if self.loop == Loop.PLAYLIST:
-            await self.queue.put(track)
+            await self.music_queue.put(track)
 
         self._source = None
         await self.initialize_player(self.create_menu(self.ctx))

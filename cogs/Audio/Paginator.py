@@ -38,7 +38,7 @@ class Paginator:
             next_song = ""
 
         description = next_song
-        queue_length = self.get_length(self.player.queue)
+        queue_length = self.get_length(self.player.music_queue)
 
         for index, track in enumerate(tracks):
             description += (
@@ -49,11 +49,11 @@ class Paginator:
 
         if total_pages == 1:
             embed.set_footer(
-                text=f"{len(self.player.queue._queue)} tracks, {queue_length}"
+                text=f"{len(self.player.music_queue._queue)} tracks, {queue_length}"
             )
         else:
             embed.set_footer(
-                text=f"Page {current_page + 1}/{total_pages}, {len(self.player.queue._queue)} tracks, {queue_length}"
+                text=f"Page {current_page + 1}/{total_pages}, {len(self.player.music_queue._queue)} tracks, {queue_length}"
             )
 
         return embed
@@ -61,7 +61,7 @@ class Paginator:
     async def start(self):
         per_page = 10
         current_page = 0
-        track_list = list(self.player.queue._queue)
+        track_list = list(self.player.music_queue._queue)
 
         total_pages = math.ceil(len(track_list) / per_page)
 

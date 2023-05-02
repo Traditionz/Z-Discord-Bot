@@ -95,12 +95,11 @@ class AudioPlayer(Player):
 
     async def get_next_track(self):
         timeout = 300
-
         try:
             with async_timeout.timeout(timeout):
                 track = await self.queue.get()
         except asyncio.TimeoutError:
-            if not self.is_playing():
+            if not self.current_track:
                 await self.destroy()
             return
 

@@ -245,11 +245,11 @@ class Music(commands.Cog):
         await player.jump_to_track(num)
         await player.stop()
 
-
-
     @commands.command()
     @voice_channel_player()
-    async def remove(self, ctx: commands.Context):
+    async def remove(self, ctx: commands.Context, num: int):
+        if num <= 0:
+            return await ctx.send("Can't remove 0 or negative values.")
         # TODO
         return
 

@@ -1,13 +1,20 @@
+# Jetbrains related
 .idea/
 
+# Python related
 __pycache__/
+venv/
 *.py[cod]
 
-venv/
+# Bot related
 images/
 pokemon_images/
-
-
-.env
 profiles.json
+.env
+
+# Audio related
 ffmpeg.exe
+Lavalink.jar
+
+# Lavalink related
+logs/

@@ -1,7 +1,8 @@
-import sqlite3
-import discord
-import random
 import json
+import random
+import sqlite3
+
+import discord
 from discord.ext import commands
 
 
@@ -38,9 +39,9 @@ class Currency(commands.Cog):
         return amount[0]
 
     def checkToCreateProfile(self, userID):
-        checkResult = self.checkIDExists(userID)
+        check_result = self.checkIDExists(userID)
 
-        if not checkResult:
+        if not check_result:
             sql = """INSERT INTO Coins VALUES(?,?)"""
             values = (userID, 0)
 

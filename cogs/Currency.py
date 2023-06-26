@@ -10,7 +10,7 @@ class Currency(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
-        self.dbFile = "F:/SQLiteStudio/Currency.db"
+        self.dbFile = "F:/SQLiteStudio/db/Currency.db"
         self.connection = None
 
     def createConnection(self):

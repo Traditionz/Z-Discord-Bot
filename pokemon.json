@@ -28,6 +28,21 @@
   "mew": {
     "image": "pokemon_images/151Mew.png",
     "answer": "mew"
+  },
+
+  "aegislash": {
+    "image": "pokemon_images/0681Aegislash-Shield.png",
+    "answer": "aegislash"
+  },
+
+  "teddiursa": {
+    "image": "pokemon_images/0216Teddiursa.png",
+    "answer": "teddiursa"
+  },
+
+  "heatmor": {
+    "image": "pokemon_images/0631Heatmor.png",
+    "answer": "heatmor"
   }
 
 }

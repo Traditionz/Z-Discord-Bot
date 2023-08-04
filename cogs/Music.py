@@ -252,6 +252,7 @@ class Music(commands.Cog):
         song_title = await player.remove_track(num)
         await ctx.send("Removed from the queue: " + song_title)
 
+    # TODO: FIX
     @commands.command()
     @voice_channel_player()
     async def lyrics(self, ctx: commands.Context):
@@ -300,12 +301,16 @@ class Music(commands.Cog):
         paginator = Paginator(ctx, player)
         await paginator.start()
 
+    # TODO: FIX
     @commands.command(aliases=["np"])
     @voice_channel_player()
     async def now_playing(self, ctx: commands.Context):
         """Current song information"""
         player: AudioPlayer = ctx.voice_client
         await player.display_player(ctx)
+
+    # TODO: FIX MULTI USER SUPPORT
+    # TODO: QUEUE BREAKS WHEN A COMBINATION OF COMMANDS HAPPEN
 
     """
     Events

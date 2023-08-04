@@ -188,7 +188,8 @@ class AudioPlayer(Player):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
             await reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
+            await player.display_player(view=self.create_menu(ctx))
+            self.normal_next = True
 
         previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
         previous.callback = previous_call
@@ -196,7 +197,7 @@ class AudioPlayer(Player):
         async def play_pause_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("pause"))
             await reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
+            await player.display_player(view=self.create_menu(ctx))
 
         play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
         play_pause.callback = play_pause_call
@@ -205,7 +206,8 @@ class AudioPlayer(Player):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("skip"))
             await reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
+            await player.display_player(view=self.create_menu(ctx))
+            self.normal_next = True
 
         skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
         skip.callback = skip_call
@@ -213,7 +215,7 @@ class AudioPlayer(Player):
         async def stop_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("stop"))
             await reset_menu(ctx)
-            await player.display_player(self.create_menu(ctx))
+            await player.display_player(view=self.create_menu(ctx))
 
         stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
         stop.callback = stop_call

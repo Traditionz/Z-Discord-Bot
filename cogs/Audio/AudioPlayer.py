@@ -17,18 +17,6 @@ from cogs.Audio.MusicStack import MusicStack
 LYRICS_URL = "https://some-random-api.ml/lyrics?title="
 
 
-async def reset_menu(ctx):
-    player: AudioPlayer = ctx.voice_client
-    channel = ctx.message.channel
-    messages = []
-    async for message in channel.history(limit=10):
-        if message.id == player.message_menu:
-            messages.append(message)
-            break
-
-    await channel.delete_messages(messages)
-
-
 class AudioPlayer(Player):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -179,6 +167,17 @@ class AudioPlayer(Player):
 
         return embed
 
+    async def reset_menu(self, ctx):
+        player: AudioPlayer = ctx.voice_client
+        channel = ctx.message.channel
+        messages = []
+        async for message in channel.history(limit=10):
+            if message.id == player.message_menu:
+                messages.append(message)
+                break
+
+        await channel.delete_messages(messages)
+
     def create_menu(self, ctx):
         # Used to update handle stuck exception's context
         self.ctx = ctx
@@ -187,7 +186,7 @@ class AudioPlayer(Player):
         async def previous_call(interaction: discord.Interaction):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
-            await reset_menu(ctx)
+            await self.reset_menu(ctx)
             await player.display_player(view=self.create_menu(ctx))
             self.normal_next = True
 
@@ -196,7 +195,7 @@ class AudioPlayer(Player):
 
         async def play_pause_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("pause"))
-            await reset_menu(ctx)
+            await self.reset_menu(ctx)
             await player.display_player(view=self.create_menu(ctx))
 
         play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
@@ -205,7 +204,7 @@ class AudioPlayer(Player):
         async def skip_call(interaction: discord.Interaction):
             self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("skip"))
-            await reset_menu(ctx)
+            await self.reset_menu(ctx)
             await player.display_player(view=self.create_menu(ctx))
             self.normal_next = True
 
@@ -214,8 +213,6 @@ class AudioPlayer(Player):
 
         async def stop_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("stop"))
-            await reset_menu(ctx)
-            await player.display_player(view=self.create_menu(ctx))
 
         stop = Button(style=discord.ButtonStyle.red, emoji=Emojis.STOP)
         stop.callback = stop_call

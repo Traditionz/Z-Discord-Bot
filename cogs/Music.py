@@ -165,7 +165,6 @@ class Music(commands.Cog):
         await player.set_volume(vol)
         await ctx.send(f"Volume set to {vol} :loud_sound:")
 
-    # TODO: FIX
     @commands.command(aliases=["disconnect", "dc"])
     @voice_channel_player()
     async def stop(self, ctx: commands.Context):
@@ -174,7 +173,7 @@ class Music(commands.Cog):
         await player.reset_menu(ctx)
 
         await player.destroy()
-        #await ctx.send("Stopped the player :stop_button: ")
+        await ctx.send("Stopped the player :stop_button: ")
 
     @commands.command(aliases=["resume"])
     @voice_channel_player()

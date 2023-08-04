@@ -69,7 +69,7 @@ class AudioPlayer(Player):
             await self.play(track)
 
         if self.normal_next:
-            await self.display_player(view)
+            await self.display_player(view=view)
 
     async def update_history(self):
         # Check if the looped song is already in the played stack.
@@ -240,9 +240,15 @@ class AudioPlayer(Player):
 
         embed = await self.create_embed()
 
-        if not view:
-            await self.bound_channel.send(embed=embed)
-        else:
+        if self.normal_next:
+            if not view:
+                await self.bound_channel.send(embed=embed)
+            else:
+                message = await self.bound_channel.send(embed=embed, view=view)
+                self.message_menu = message.id
+                return
+
+        if view:
             message = await self.bound_channel.send(embed=embed, view=view)
             self.message_menu = message.id
             return

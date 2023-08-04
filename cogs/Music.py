@@ -72,7 +72,7 @@ class Music(commands.Cog):
                 continue
 
         if not tracks:
-            return await msg.edit("No song/track found with given query.")
+            return await msg.edit(content="No song/track found with given query.")
 
         if isinstance(tracks, YouTubePlaylist):
             tracks = tracks.tracks
@@ -309,7 +309,6 @@ class Music(commands.Cog):
         await player.display_player(ctx=ctx)
 
     # TODO: FIX MULTI USER SUPPORT
-    # TODO: QUEUE BREAKS WHEN A COMBINATION OF COMMANDS HAPPEN
 
     """
     Events

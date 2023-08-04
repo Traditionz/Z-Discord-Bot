@@ -240,17 +240,9 @@ class AudioPlayer(Player):
 
         embed = await self.create_embed()
 
-        # If play next is triggered by skip or prev
-        if not self.normal_next:
-            if not view:
-                await self.bound_channel.send(embed=embed)
-            else:
-                message = await self.bound_channel.send(embed=embed, view=view)
-                self.message_menu = message.id
-                return
-
-        # If play next is triggered normally
-        if view:
+        if not view:
+            await self.bound_channel.send(embed=embed)
+        else:
             message = await self.bound_channel.send(embed=embed, view=view)
             self.message_menu = message.id
             return

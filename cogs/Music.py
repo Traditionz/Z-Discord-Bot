@@ -165,6 +165,7 @@ class Music(commands.Cog):
         await player.set_volume(vol)
         await ctx.send(f"Volume set to {vol} :loud_sound:")
 
+    # TODO: FIX
     @commands.command(aliases=["disconnect", "dc"])
     @voice_channel_player()
     async def stop(self, ctx: commands.Context):
@@ -298,16 +299,15 @@ class Music(commands.Cog):
         if len(player.music_queue._queue) < 1:
             return await ctx.send("Nothing is in the queue.")
 
-        paginator = Paginator(ctx, player)
+        paginator = Paginator(ctx=ctx, player=player)
         await paginator.start()
 
-    # TODO: FIX
     @commands.command(aliases=["np"])
     @voice_channel_player()
     async def now_playing(self, ctx: commands.Context):
         """Current song information"""
         player: AudioPlayer = ctx.voice_client
-        await player.display_player(ctx)
+        await player.display_player(ctx=ctx)
 
     # TODO: FIX MULTI USER SUPPORT
     # TODO: QUEUE BREAKS WHEN A COMBINATION OF COMMANDS HAPPEN

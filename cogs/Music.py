@@ -72,7 +72,7 @@ class Music(commands.Cog):
                 continue
 
         if not tracks:
-            return await msg.edit("No song/track found with given query.")
+            return await msg.edit(content="No song/track found with given query.")
 
         if isinstance(tracks, YouTubePlaylist):
             tracks = tracks.tracks
@@ -173,7 +173,7 @@ class Music(commands.Cog):
         await player.reset_menu(ctx)
 
         await player.destroy()
-        #await ctx.send("Stopped the player :stop_button: ")
+        await ctx.send("Stopped the player :stop_button: ")
 
     @commands.command(aliases=["resume"])
     @voice_channel_player()
@@ -252,6 +252,7 @@ class Music(commands.Cog):
         song_title = await player.remove_track(num)
         await ctx.send("Removed from the queue: " + song_title)
 
+    # TODO: FIX
     @commands.command()
     @voice_channel_player()
     async def lyrics(self, ctx: commands.Context):
@@ -297,7 +298,7 @@ class Music(commands.Cog):
         if len(player.music_queue._queue) < 1:
             return await ctx.send("Nothing is in the queue.")
 
-        paginator = Paginator(ctx, player)
+        paginator = Paginator(ctx=ctx, player=player)
         await paginator.start()
 
     @commands.command(aliases=["np"])
@@ -305,7 +306,7 @@ class Music(commands.Cog):
     async def now_playing(self, ctx: commands.Context):
         """Current song information"""
         player: AudioPlayer = ctx.voice_client
-        await player.display_player(ctx)
+        await player.display_player(ctx=ctx)
 
     """
     Events

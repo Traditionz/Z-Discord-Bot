@@ -308,8 +308,6 @@ class Music(commands.Cog):
         player: AudioPlayer = ctx.voice_client
         await player.display_player(ctx=ctx)
 
-    # TODO: FIX MULTI USER SUPPORT
-
     """
     Events
     """

@@ -26,6 +26,7 @@ class Emojis:
     STOP = "⏹"
     PLAY_PAUSE = "⏯"
 
+
 @dataclass
 class Loop:
     NONE = "NONE"

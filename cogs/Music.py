@@ -10,7 +10,7 @@ from wavelink.ext.spotify import SpotifyTrack
 
 from cogs.Audio.AudioPlayer import AudioPlayer
 from cogs.Audio.Checks import voice_channel_player, voice_connected
-from cogs.Audio.Classes import Provider, Loop
+from cogs.Audio.Classes import Provider
 from cogs.Audio.Errors import (MustBeSameChannel, InvalidLoopMode, NotConnectedToVoice, PlayerNotConnected, \
                                NothingIsPlaying, NotEnoughSong)
 from cogs.Audio.Paginator import Paginator

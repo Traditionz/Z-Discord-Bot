@@ -143,9 +143,11 @@ class AudioPlayer(Player):
             embed.set_thumbnail(
                 url="https://cdn.discordapp.com/attachments/776345413132877854/940540758442795028/unknown.png"
             )
+        minutes: str = str(int(track.length // 60))
+        seconds: str = f"0{int(track.length // 60)}" if int(track.length // 60) <= 9 else f"{int(track.length // 60)}"
         embed.add_field(
             name="Length",
-            value=f"{int(track.length // 60)}:{int(track.length % 60)}",
+            value=f"{minutes}:{seconds}",
         )
         embed.add_field(name="Looping", value=self.loop)
         embed.add_field(name="Status", value="Paused" if self._paused else "Playing")

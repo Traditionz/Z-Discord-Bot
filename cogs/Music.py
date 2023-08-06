@@ -259,12 +259,12 @@ class Music(commands.Cog):
         await ctx.send("Removed from the queue: " + song_title)
 
     # TODO: FIX
-    @commands.command()
-    @voice_channel_player()
-    async def lyrics(self, ctx: commands.Context):
-        """Display lyrics of the current song."""
-        player: AudioPlayer = ctx.voice_client
-        await player.get_lyrics(ctx)
+    # @commands.command()
+    # @voice_channel_player()
+    # async def lyrics(self, ctx: commands.Context):
+    #     """Display lyrics of the current song."""
+    #     player: AudioPlayer = ctx.voice_client
+    #     await player.get_lyrics(ctx)
 
     @commands.command()
     @voice_channel_player()

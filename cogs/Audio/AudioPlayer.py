@@ -71,11 +71,11 @@ class AudioPlayer(Player):
 
     async def jump_to_track(self, num):
         for i in range(num - 1):
+            await self.update_history()
             track = await self.get_next_track()
             if track is not None:
                 self._source = track
                 self.current_track = copy.deepcopy(track)
-            await self.update_history()
 
     async def remove_track(self, num):
         title = None

@@ -39,7 +39,6 @@ class AudioPlayer(Player):
 
         # Stores the ctx of the bot
         self.ctx = None
-        self.normal_next = True
 
     async def destroy(self) -> None:
         self.music_stack = None
@@ -48,16 +47,13 @@ class AudioPlayer(Player):
         await super().stop()
         await super().disconnect()
 
-    async def initialize_player(self, view=None):
+    async def initialize_player(self):
         track = await self.get_next_track()
 
         if track is not None:
             self._source = track
             self.current_track = copy.deepcopy(track)
             await self.play(track)
-
-        if self.normal_next:
-            await self.display_player(view=view)
 
     async def update_history(self):
         # Check if the looped song is already in the played stack.
@@ -86,7 +82,7 @@ class AudioPlayer(Player):
         for count, song in enumerate(self.music_queue.get_queue(), start=1):
             if count == num:
                 title = song.title
-                self.music_queue.remove(count-1)
+                self.music_queue.remove(count - 1)
                 break
         return title
 
@@ -181,32 +177,21 @@ class AudioPlayer(Player):
     def create_menu(self, ctx):
         # Used to update handle stuck exception's context
         self.ctx = ctx
-        player: AudioPlayer = ctx.voice_client
 
         async def previous_call(interaction: discord.Interaction):
-            self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("previous"))
-            await self.reset_menu(ctx)
-            await player.display_player(view=self.create_menu(ctx))
-            self.normal_next = True
 
         previous = Button(style=discord.ButtonStyle.grey, emoji=Emojis.PREVIOUS)
         previous.callback = previous_call
 
         async def play_pause_call(interaction: discord.Interaction):
             await ctx.invoke(ctx.bot.get_command("pause"))
-            await self.reset_menu(ctx)
-            await player.display_player(view=self.create_menu(ctx))
 
         play_pause = Button(style=discord.ButtonStyle.green, emoji=Emojis.PLAY_PAUSE)
         play_pause.callback = play_pause_call
 
         async def skip_call(interaction: discord.Interaction):
-            self.normal_next = False
             await ctx.invoke(ctx.bot.get_command("skip"))
-            await self.reset_menu(ctx)
-            await player.display_player(view=self.create_menu(ctx))
-            self.normal_next = True
 
         skip = Button(style=discord.ButtonStyle.grey, emoji=Emojis.SKIP)
         skip.callback = skip_call
@@ -233,24 +218,20 @@ class AudioPlayer(Player):
             await self.music_queue.put(track)
 
         self._source = None
-        await self.initialize_player(self.create_menu(self.ctx))
+        await self.initialize_player()
+        await self.display_player(buttons_view=self.create_menu(self.ctx))
 
-    async def display_player(self, view=None, ctx: commands.Context = None) -> None:
+    async def display_player(self, buttons_view=None, ctx: commands.Context = None) -> None:
 
         embed = await self.create_embed()
 
-        if self.normal_next:
-            if not view:
-                await self.bound_channel.send(embed=embed)
-            else:
-                message = await self.bound_channel.send(embed=embed, view=view)
-                self.message_menu = message.id
-                return
-
-        if view:
-            message = await self.bound_channel.send(embed=embed, view=view)
+        if not buttons_view:
+            # For the now playing command.
+            await self.bound_channel.send(embed=embed)
+        else:
+            # For commands that require a menu/button view refresh.
+            message = await self.bound_channel.send(embed=embed, view=buttons_view)
             self.message_menu = message.id
-            return
 
     async def get_lyrics(self, ctx):
         async with ctx.typing():

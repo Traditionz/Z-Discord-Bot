@@ -87,7 +87,8 @@ class Music(commands.Cog):
             await player.music_queue.put(track)
 
         if not player.is_playing():
-            await player.initialize_player(player.create_menu(ctx))
+            await player.initialize_player()
+            await player.display_player(buttons_view=player.create_menu(ctx))
 
     async def start_nodes(self):
         await self.bot.wait_until_ready()
@@ -193,6 +194,9 @@ class Music(commands.Cog):
             await player.set_pause(True)
             await ctx.send('⏸ | Paused')
 
+        await player.reset_menu(ctx)
+        await player.display_player(buttons_view=player.create_menu(ctx))
+
     @commands.command(aliases=["prev"])
     @voice_channel_player()
     async def previous(self, ctx: commands.Context):
@@ -216,6 +220,7 @@ class Music(commands.Cog):
 
         player.current_track = None
 
+        await player.reset_menu(ctx)
         await player.stop()
 
     @commands.command()
@@ -227,6 +232,7 @@ class Music(commands.Cog):
         if player.loop == "CURRENT":
             player.loop = "NONE"
 
+        await player.reset_menu(ctx)
         await player.stop()
 
     @commands.command()

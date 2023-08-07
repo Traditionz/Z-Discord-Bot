@@ -20,18 +20,18 @@ class Members(commands.Cog):
     async def _profile(self, ctx, *, user: discord.User):
         """Says when a member's profile."""
 
-        senderID = str(user.id)
+        sender_id = str(user.id)
         title = user.display_name + "'s profile"
 
         with open("profiles.json", "r") as f:
             contents = json.load(f)
 
-        if senderID not in contents:
+        if sender_id not in contents:
             await ctx.send("User has no profile yet.")
         else:
 
-            name = contents[senderID]["bio"]["name"]
-            color = int(contents[senderID]["color"], 16)
+            name = contents[sender_id]["bio"]["name"]
+            color = int(contents[sender_id]["color"], 16)
             pfp = user.display_avatar
 
             embed = discord.Embed(title=title,

@@ -96,6 +96,7 @@ class AudioPlayer(Player):
                 await self.destroy()
             return
 
+        # TODO try destroying player if no more songs in queue, to reset the queue
         return track
 
     async def set_loop(self, loop_type: str):

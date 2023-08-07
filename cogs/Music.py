@@ -10,14 +10,13 @@ from wavelink.ext.spotify import SpotifyTrack
 
 from cogs.Audio.AudioPlayer import AudioPlayer
 from cogs.Audio.Checks import voice_channel_player, voice_connected
-from cogs.Audio.Classes import Provider
+from cogs.Audio.Classes import Provider, Emojis
 from cogs.Audio.Errors import (MustBeSameChannel, InvalidLoopMode, NotConnectedToVoice, PlayerNotConnected, \
                                NothingIsPlaying, NotEnoughSong)
 from cogs.Audio.Paginator import Paginator
 
 
 class Music(commands.Cog):
-
     """Music commands"""
 
     def __init__(self, bot):
@@ -188,11 +187,11 @@ class Music(commands.Cog):
         if player.is_paused():
             player.pause_status = False
             await player.set_pause(False)
-            await ctx.send('⏯ | Resumed')
+            await ctx.send(f'{Emojis.PLAY_PAUSE} | Resumed')
         else:
             player.pause_status = True
             await player.set_pause(True)
-            await ctx.send('⏸ | Paused')
+            await ctx.send(f'{Emojis.PAUSE} | Paused')
 
         await player.reset_menu(ctx)
         await player.display_player(buttons_view=player.create_menu(ctx))
@@ -221,6 +220,7 @@ class Music(commands.Cog):
         player.current_track = None
 
         await player.reset_menu(ctx)
+        await ctx.send(f'{Emojis.PREVIOUS} | Previous')
         await player.stop()
 
     @commands.command()
@@ -233,6 +233,7 @@ class Music(commands.Cog):
             player.loop = "NONE"
 
         await player.reset_menu(ctx)
+        await ctx.send(f'{Emojis.SKIP} | Skipped')
         await player.stop()
 
     @commands.command()
@@ -266,6 +267,7 @@ class Music(commands.Cog):
     #     player: AudioPlayer = ctx.voice_client
     #     await player.get_lyrics(ctx)
 
+    # TODO FIX SEEK WHEN playing a new song after it ends
     @commands.command()
     @voice_channel_player()
     async def seek(self, ctx: commands.Context, seconds: int):
@@ -345,6 +347,7 @@ class Music(commands.Cog):
             await ctx.send(error)
         else:
             pass
+
 
 async def setup(bot):
     await bot.add_cog(Music(bot))

@@ -1,8 +1,5 @@
 import discord
 from discord.ext import commands
-from discord.ui import Button, View
-
-from cogs.Audio.Classes import Emojis
 
 
 class Simple(commands.Cog):
@@ -56,16 +53,8 @@ class Simple(commands.Cog):
 
         print(f'{user.name}-{user.id} was banned from {guild.name}-{guild.id}')
 
-    @commands.command(name='hello')
-    async def hello(self, ctx):
-        button = Button(label="Click", style=discord.ButtonStyle.green, emoji=Emojis.PAUSE)
-        view = View()
-        view.add_item(button)
-        await ctx.send("hello", view=view)
-
-    # When we give bot.add_cog(), we use the name of the class, in this case
-    # SimpleCog. When we load the cog, we use the name of the file.
-
 
 async def setup(bot):
+    # When we give bot.add_cog(), we use the name of the class, in this case
+    # SimpleCog. When we load the cog, we use the name of the file.
     await bot.add_cog(Simple(bot))

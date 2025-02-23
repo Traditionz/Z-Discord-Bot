@@ -3,52 +3,31 @@ server: # REST and WS server
   address: 127.0.0.1
   http2:
     enabled: false # Whether to enable HTTP/2 support
-plugins:
-  youtube:
-      enabled: true # Whether this source can be used.
-      allowSearch: true # Whether "ytsearch:" and "ytmsearch:" can be used.
-      allowDirectVideoIds: true # Whether just video IDs can match. If false, only complete URLs will be loaded.
-      allowDirectPlaylistIds: true # Whether just playlist IDs can match. If false, only complete URLs will be loaded.
-      # The clients to use for track loading. See below for a list of valid clients.
-      # Clients are queried in the order they are given (so the first client is queried first and so on...)
-      clients:
-        - MUSIC
-        - ANDROID_TESTSUITE
-        - WEB
-        - TVHTML5EMBEDDED
 lavalink:
-  plugins:
-    youtube:
-      enabled: true # Whether this source can be used.
-      allowSearch: true # Whether "ytsearch:" and "ytmsearch:" can be used.
-      allowDirectVideoIds: true # Whether just video IDs can match. If false, only complete URLs will be loaded.
-      allowDirectPlaylistIds: true # Whether just playlist IDs can match. If false, only complete URLs will be loaded.
-      # The clients to use for track loading. See below for a list of valid clients.
-      # Clients are queried in the order they are given (so the first client is queried first and so on...)
-      clients:
-        - MUSIC
-        - ANDROID_VR
-        - WEB
-        - WEBEMBEDDED
   server:
     password: "youshallnotpass"
     sources:
       youtube: false
-      bandcamp: true
-      soundcloud: true
-      twitch: true
-      vimeo: true
-      mixer: true
-      http: true
+      soundcloud: false
+      spotify: true
+      http: false
       local: false
-    bufferDurationMs: 400 # The duration of the NAS buffer. Higher values fare better against longer GC pauses
-    frameBufferDurationMs: 5000 # How many milliseconds of audio to keep buffered
-    youtubePlaylistLoadLimit: 6 # Number of pages at 100 each
-    playerUpdateInterval: 5 # How frequently to send player updates to clients, in seconds
-    youtubeSearchEnabled: true
-    soundcloudSearchEnabled: true
-    gc-warnings: true
-
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.11.1"
+      snapshot: false
+plugins:
+  youtube:
+    enabled: true # Whether this source can be used.
+    allowSearch: true # Whether "ytsearch:" and "ytmsearch:" can be used.
+    allowDirectVideoIds: true # Whether just video IDs can match. If false, only complete URLs will be loaded.
+    allowDirectPlaylistIds: true # Whether just playlist IDs can match. If false, only complete URLs will be loaded.
+    # The clients to use for track loading. See below for a list of valid clients.
+    # Clients are queried in the order they are given (so the first client is queried first and so on...)
+    clients:
+      - MUSIC
+      - ANDROID_TESTSUITE
+      - WEB
+      - TVHTML5EMBEDDED
 metrics:
   prometheus:
     enabled: false

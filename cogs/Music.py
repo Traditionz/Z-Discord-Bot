@@ -3,7 +3,9 @@ from typing import cast
 
 import discord
 import wavelink
+from discord import Spotify
 from discord.ext import commands
+from wavelink import TrackSource
 
 
 class Music(commands.Cog):
@@ -50,7 +52,7 @@ class Music(commands.Cog):
             # Seed the doc strings for more information on this method...
             # If spotify is enabled via LavaSrc, this will automatically fetch Spotify tracks if you pass a URL...
             # Defaults to YouTube for non URL based queries...
-            tracks: wavelink.Search = await wavelink.Playable.search(query)
+            tracks: wavelink.Search = await wavelink.Playable.search(query, source=TrackSource.YouTube)
             if not tracks:
                 await ctx.send(f"{ctx.author.mention} - Could not find any tracks with that query. Please try again.")
                 return

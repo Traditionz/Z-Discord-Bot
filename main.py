@@ -21,14 +21,13 @@ token = os.environ.get("DISCORD_TOKEN")
 
 class Bot(commands.Bot):
     def __init__(self) -> None:
+        discord.utils.setup_logging(level=logging.INFO)
         intents: discord.Intents = discord.Intents.default()
         intents.message_content = True
-
-        discord.utils.setup_logging(level=logging.INFO)
         super().__init__(command_prefix=".", intents=intents)
 
     async def setup_hook(self) -> None:
-        nodes = [wavelink.Node(uri="http://localhost:2333", password="youshallnotpass")]
+        nodes = [wavelink.Node(uri="http://localhost:433", password="youshallnotpass")]
 
         # cache_capacity is EXPERIMENTAL. Turn it off by passing None
         await wavelink.Pool.connect(nodes=nodes, client=self, cache_capacity=None)
@@ -46,10 +45,12 @@ class Bot(commands.Bot):
         logging.info("Bot is ready.")
         await self.change_presence(activity=discord.Game(name="in your server"))
 
-    async def on_wavelink_node_ready(self, payload: wavelink.NodeReadyEventPayload) -> None:
+    @staticmethod
+    async def on_wavelink_node_ready(payload: wavelink.NodeReadyEventPayload) -> None:
         logging.info("Wavelink Node connected: %r | Resumed: %s", payload.node, payload.resumed)
 
-    async def on_wavelink_track_start(self, payload: wavelink.TrackStartEventPayload) -> None:
+    @staticmethod
+    async def on_wavelink_track_start(payload: wavelink.TrackStartEventPayload) -> None:
         player: wavelink.Player | None = payload.player
         if not player:
             # Handle edge cases...

@@ -3,7 +3,6 @@ from typing import cast
 
 import discord
 import wavelink
-from discord import Spotify
 from discord.ext import commands
 from wavelink import TrackSource
 

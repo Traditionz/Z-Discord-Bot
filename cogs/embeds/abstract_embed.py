@@ -26,7 +26,7 @@ class AbstractEmbed:
 
     """
         embed = discord.Embed(title='Example Embed',
-                              description='Showcasing the use of Embeds...\nSee the visualizer for more info.',
+                              description='Showcasing the use of embeds...\nSee the visualizer for more info.',
                               colour=0x98FB98)
         embed.set_author(name='MysterialPy',
                          url='https://gist.github.com/MysterialPy/public',

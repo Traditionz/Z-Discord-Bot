@@ -9,12 +9,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 startup_extensions = [
-    "cogs.owner",
+    "cogs.utils",
     "cogs.members",
     "cogs.test",
     "cogs.music",
     "cogs.fun",
-    "cogs.pokemon"
+    "cogs.pokemon",
+    "cogs.currency"
 ]
 
 token = os.environ.get("DISCORD_TOKEN")

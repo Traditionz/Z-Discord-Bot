@@ -1,7 +1,7 @@
 import random
-import requests
 
 import discord
+import requests
 from discord.ext import commands
 
 from cogs.repository.currency_repository import CurrencyRepository

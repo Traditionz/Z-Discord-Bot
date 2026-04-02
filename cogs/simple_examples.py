@@ -2,7 +2,7 @@ import discord
 from discord.ext import commands
 
 
-class Simple(commands.Cog):
+class SimpleExamples(commands.Cog):
     """SimpleCog"""
 
     def __init__(self, bot):
@@ -57,4 +57,4 @@ class Simple(commands.Cog):
 async def setup(bot):
     # When we give bot.add_cog(), we use the name of the class, in this case
     # SimpleCog. When we load the cog, we use the name of the file.
-    await bot.add_cog(Simple(bot))
+    await bot.add_cog(SimpleExamples(bot))

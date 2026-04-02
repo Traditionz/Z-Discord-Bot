@@ -47,7 +47,7 @@ class Owner(commands.Cog):
         else:
             await ctx.send('**`SUCCESS`**')
 
-    @commands.command(name='deleteMsg', hidden=True)
+    @commands.command(name='delete-message', hidden=True)
     @commands.is_owner()
     async def delete_message(self, ctx, delete_count=1):
         channel = ctx.message.channel

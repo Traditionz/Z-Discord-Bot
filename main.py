@@ -11,11 +11,10 @@ load_dotenv()
 startup_extensions = [
     "cogs.utils",
     "cogs.members",
-    "cogs.test",
+    "cogs.simple_examples",
     "cogs.fun",
     "cogs.pokemon",
     "cogs.currency",
-    "cogs.utils"
 ]
 
 token = os.environ.get("DISCORD_TOKEN")

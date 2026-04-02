@@ -4,7 +4,7 @@ import sqlite3
 import discord
 
 
-class Currency:
+class CurrencyRepository:
 
     """
         Table columns:
@@ -23,7 +23,7 @@ class Currency:
             print(e)
 
 
-    def check_id_exists(self, user_id):
+    def check_id_exists(self, user_id: str):
         self.create_connection()
         cur = self.connection.cursor()
         cur.execute("""SELECT ID FROM Bank WHERE id=?""", [user_id])
@@ -34,7 +34,7 @@ class Currency:
         return False
 
 
-    def get_balance(self, user_id):
+    def get_balance(self, user_id: str):
         self.create_connection()
         cur = self.connection.cursor()
         cur.execute("""SELECT balance FROM Bank WHERE id=?""", [user_id])
@@ -44,7 +44,7 @@ class Currency:
         return amount[0]
 
 
-    def create_user(self, user_id):
+    def create_user(self, user_id: str):
         check_result = self.check_id_exists(user_id)
 
         if not check_result:
@@ -57,7 +57,7 @@ class Currency:
             self.connection.commit()
 
 
-    def __update_balance(self, user_id, amount):
+    def __update_balance(self, user_id: str, amount: float):
         self.create_connection()
         cur = self.connection.cursor()
         cur.execute("""UPDATE Bank SET balance=balance+? WHERE id=?""", [amount, user_id])
@@ -74,6 +74,15 @@ class Currency:
 
         self.__update_balance(msg_data.author.id, amount)
         des = msg_data.author.mention + " has been awarded " + str(amount) + " coins!"
+        embed = discord.Embed(description=des)
+
+        return embed
+
+    def admin_adjust_coins(self, user_id: str, amount: float):
+        self.create_user(user_id)
+
+        self.__update_balance(user_id=user_id, amount=amount)
+        des = f"{user_id}'s coins has been adjusted by {amount}"
         embed = discord.Embed(description=des)
 
         return embed

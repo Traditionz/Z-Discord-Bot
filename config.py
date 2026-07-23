@@ -22,7 +22,7 @@ class Settings:
     command_prefix: str = "."
     owner_id: int = 118882030116274176
     default_music_volume: int = 50
-    max_music_volume: int = 50
+    max_music_volume: int = 75
 
 
 def _require_env(name: str) -> str:

@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from helpers.music.embeds import build_now_playing_embed, build_queue_embed
 from helpers.music.player import MusicPlayer
+from config import settings
 from helpers.music.utils import (
     get_music_player,
     tag_tracks,
@@ -48,7 +49,6 @@ class Music(commands.Cog):
 
         embed = build_now_playing_embed(player)
         view = MusicControlView(player, self)
-        self.bot.add_view(view)
 
         if player.controller_message:
             try:
@@ -78,6 +78,53 @@ class Music(commands.Cog):
         if announce:
             await ctx.send(f"📥 Added **{track.title}** to the queue.")
         return 1
+
+    async def _ensure_playback(self, player: MusicPlayer) -> None:
+        """Start playback when idle but tracks remain in the queue."""
+        if player.playing and player.current:
+            return
+
+        if player.queue.is_empty:
+            await self._ensure_controller(player)
+            return
+
+        await player.play_next(volume=wavelink_volume(settings.default_music_volume))
+
+    @commands.Cog.listener()
+    async def on_wavelink_track_end(self, payload: wavelink.TrackEndEventPayload) -> None:
+        """Advance the queue when a track finishes naturally."""
+        player = cast(MusicPlayer | None, payload.player)
+        if not player or not player.connected:
+            return
+
+        if payload.reason == "cleanup":
+            return
+
+        if payload.reason not in ("finished", "loadFailed"):
+            await self._ensure_controller(player)
+            return
+
+        await self._ensure_playback(player)
+
+    @commands.Cog.listener()
+    async def on_wavelink_track_exception(self, payload: wavelink.TrackExceptionEventPayload) -> None:
+        """Surface Lavalink playback failures with actionable guidance."""
+        player = cast(MusicPlayer | None, payload.player)
+        if not player or not player.home:
+            return
+
+        message = payload.exception.message if payload.exception else "Unknown playback error"
+        logger.error("Track exception: %s", message)
+
+        hint = (
+            "YouTube rejected playback. Restart Lavalink after updating `application.yml`, "
+            "delete the old `plugins/youtube-plugin-*.jar`, and try again. "
+            "If it persists, enable YouTube OAuth in `application.yml` using a burner account."
+        )
+        if "action functions from script" in message or "Problematic YouTube player script" in message:
+            await player.home.send(f"❌ **Playback failed** — outdated YouTube cipher.\n{hint}")
+        else:
+            await player.home.send(f"❌ **Playback failed:** `{message}`")
 
     @commands.Cog.listener()
     async def on_wavelink_track_start(self, payload: wavelink.TrackStartEventPayload) -> None:
@@ -111,11 +158,7 @@ class Music(commands.Cog):
             return
 
         await self._enqueue_and_maybe_play(ctx, player, tracks)
-
-        if not player.playing:
-            await player.play_next(volume=wavelink_volume(50))
-        else:
-            await self._ensure_controller(player)
+        await self._ensure_playback(player)
 
     @commands.command(name="add_track", aliases=["add", "enqueue"])
     @commands.guild_only()
@@ -130,14 +173,12 @@ class Music(commands.Cog):
             return
 
         await self._enqueue_and_maybe_play(ctx, player, tracks)
+        await self._ensure_playback(player)
 
-        if not player.playing and not player.current:
-            await player.play_next(volume=wavelink_volume(50))
-
-    @commands.command(name="skip", aliases=["s", "next"])
+    @commands.command(name="skip", aliases=["s", "next", "skipto"])
     @commands.guild_only()
-    async def skip(self, ctx: commands.Context) -> None:
-        """Skip the current track."""
+    async def skip(self, ctx: commands.Context, position: int | None = None) -> None:
+        """Skip the current track, or jump to a queued track by number (e.g. `.skip 3`)."""
         player = cast(MusicPlayer | None, ctx.voice_client)
         if not player:
             await ctx.send("🎵 Nothing is playing.")
@@ -147,8 +188,37 @@ class Music(commands.Cog):
             await ctx.send("📭 Nothing to skip.")
             return
 
-        await player.skip(force=True)
-        await ctx.message.add_reaction("⏭️")
+        if position is None:
+            await player.skip_and_advance(volume=wavelink_volume(settings.default_music_volume))
+            await ctx.message.add_reaction("⏭️")
+            await self._ensure_controller(player)
+            return
+
+        try:
+            await player.skip_to(position)
+        except ValueError as exc:
+            await ctx.send(f"⚠️ {exc}")
+            return
+
+        await ctx.send(f"⏭️ Skipped to track **#{position}** in the queue.")
+        await self._ensure_controller(player)
+
+    @commands.command(name="clear", aliases=["clearqueue", "cq"])
+    @commands.guild_only()
+    async def clear_queue(self, ctx: commands.Context) -> None:
+        """Clear upcoming tracks from the queue (keeps the current song)."""
+        player = cast(MusicPlayer | None, ctx.voice_client)
+        if not player:
+            await ctx.send("🎵 No active music session.")
+            return
+
+        removed = player.clear_upcoming()
+        if removed == 0:
+            await ctx.send("📭 Queue is already empty.")
+            return
+
+        await ctx.send(f"🗑️ Cleared **{removed}** track(s) from the queue.")
+        await self._ensure_controller(player)
 
     @commands.command(name="pause", aliases=["resume", "toggle"])
     @commands.guild_only()
@@ -186,18 +256,19 @@ class Music(commands.Cog):
     @commands.command(name="set_volume", aliases=["volume", "vol"])
     @commands.guild_only()
     async def set_volume(self, ctx: commands.Context, percent: int) -> None:
-        """Set player volume from 0 to 100."""
+        """Set player volume from 0 to 50."""
         player = cast(MusicPlayer | None, ctx.voice_client)
         if not player:
             await ctx.send("🎵 Join voice and start playback first.")
             return
 
-        if percent < 0 or percent > 100:
-            await ctx.send("🔊 Volume must be between **0** and **100**.")
+        if percent < 0 or percent > settings.max_music_volume:
+            await ctx.send(f"🔊 Volume must be between **0** and **{settings.max_music_volume}**.")
             return
 
-        await player.set_volume(wavelink_volume(percent))
-        await ctx.send(f"🔊 Volume set to **{percent}%**.")
+        clamped = min(percent, settings.max_music_volume)
+        await player.set_volume(wavelink_volume(clamped))
+        await ctx.send(f"🔊 Volume set to **{clamped}%**.")
         await self._ensure_controller(player)
 
     @commands.command(name="fastforward", aliases=["ff", "forward"])

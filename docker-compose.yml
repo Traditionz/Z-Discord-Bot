@@ -1,0 +1,32 @@
+services:
+  lavalink:
+    image: eclipse-temurin:21-jre-jammy
+    container_name: zibot-lavalink
+    restart: unless-stopped
+    working_dir: /opt/lavalink
+    command: ["java", "-jar", "Lavalink.jar"]
+    volumes:
+      - ./Lavalink.jar:/opt/lavalink/Lavalink.jar:ro
+      - ./application.yml:/opt/lavalink/application.yml:ro
+      - lavalink-plugins:/opt/lavalink/plugins
+      - lavalink-logs:/opt/lavalink/logs
+    ports:
+      - "433:433"
+
+  bot:
+    build: .
+    container_name: zibot-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LAVALINK_HOST: lavalink
+      LAVALINK_PORT: "433"
+      DATABASE_PATH: data/zibot.db
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - lavalink
+
+volumes:
+  lavalink-plugins:
+  lavalink-logs:

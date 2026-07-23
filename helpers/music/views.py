@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING
 import discord
 import wavelink
 
+from config import settings
 from helpers.music.embeds import build_now_playing_embed, build_queue_embed
-from helpers.music.utils import user_volume, wavelink_volume
+from helpers.music.utils import clamp_volume_percent, user_volume, wavelink_volume
 
 if TYPE_CHECKING:
     from cogs.music import Music
@@ -57,7 +58,7 @@ class MusicControlView(discord.ui.View):
         if not self.player.playing and self.player.queue.is_empty:
             await interaction.response.send_message("📭 Nothing to skip.", ephemeral=True)
             return
-        await self.player.skip(force=True)
+        await self.player.skip_and_advance(volume=wavelink_volume(settings.default_music_volume))
         await interaction.response.defer()
         await self._refresh_controller(interaction)
 
@@ -85,7 +86,7 @@ class MusicControlView(discord.ui.View):
 
     @discord.ui.button(label="Vol +", emoji="🔊", style=discord.ButtonStyle.secondary, row=1)
     async def volume_up(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-        new_volume = min(100, user_volume(self.player.volume) + 10)
+        new_volume = clamp_volume_percent(user_volume(self.player.volume) + 10)
         await self.player.set_volume(wavelink_volume(new_volume))
         await interaction.response.defer()
         await self._refresh_controller(interaction)

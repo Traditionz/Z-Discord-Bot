@@ -31,15 +31,27 @@ Discord bot built with **discord.py 2.7**, **Lavalink v4**, and **Wavelink 3.5**
    pip install -r requirements.txt
    ```
 
-4. Start Lavalink:
+4. Start Lavalink (restart after changing `application.yml`):
    ```bash
    java -jar Lavalink.jar
    ```
+   On first run Lavalink downloads `youtube-plugin-1.18.1`. If you previously used an older plugin,
+   delete everything in `plugins/` before restarting.
 
 5. Start the bot:
    ```bash
    python main.py
    ```
+
+### Docker (recommended for servers)
+
+```bash
+cp .env.example .env   # edit with your token
+curl -L -o Lavalink.jar https://github.com/lavalink-devs/Lavalink/releases/latest/download/Lavalink.jar
+docker compose up -d --build
+```
+
+See **[DEPLOY.md](DEPLOY.md)** for Oracle Cloud ARM setup (includes `deploy.sh` + MobaXterm).
 
 ## Project layout
 
@@ -64,3 +76,13 @@ cogs/                     # Discord cog classes only
 - Currency data is stored in SQLite via a lightweight repository. SQLAlchemy is intentionally not used because the schema is a single table.
 - Shared embeds should use `helpers.embeds.EmbedBuilder`.
 - Owner utility commands live in `cogs.utils`.
+
+## YouTube playback troubleshooting
+
+The error `Must find action functions from script ... base.js` means the **youtube-plugin** is too old for YouTube's current player scripts.
+
+1. Update `application.yml` to the latest `dev.lavalink.youtube:youtube-plugin` version.
+2. Delete cached jars in `plugins/` and restart Lavalink.
+3. Update `Lavalink.jar` to the latest [Lavalink release](https://github.com/lavalink-devs/Lavalink/releases).
+4. If playback still fails, your IP may be flagged by YouTube. Enable OAuth in `plugins.youtube.oauth` (burner account only).
+5. Optional: run [youtube-trusted-session-generator](https://github.com/iv-org/youtube-trusted-session-generator) and set `pot.token` / `pot.visitorData` in `application.yml`.

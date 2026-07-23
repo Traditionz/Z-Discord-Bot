@@ -6,6 +6,8 @@ import discord
 import wavelink
 from discord.ext import commands
 
+from config import settings
+
 if TYPE_CHECKING:
     from helpers.music.player import MusicPlayer
 
@@ -31,13 +33,22 @@ def progress_bar(position: int, length: int, size: int = 14) -> str:
 
 
 def user_volume(player_volume: int) -> int:
-    """Convert wavelink volume (0-1000) to a user-facing percentage (0-100)."""
-    return max(0, min(100, player_volume // 10))
+    """Return Lavalink volume as a user-facing percentage.
+
+    Lavalink uses 100 as normal (100%) volume. Values above 100 amplify the
+    signal and can clip, even though its API permits values up to 1000.
+    """
+    return max(0, min(settings.max_music_volume, player_volume))
+
+
+def clamp_volume_percent(percent: int) -> int:
+    """Clamp a user-facing volume percentage to the configured maximum."""
+    return max(0, min(settings.max_music_volume, percent))
 
 
 def wavelink_volume(percent: int) -> int:
-    """Convert user percentage (0-100) to wavelink volume (0-1000)."""
-    return max(0, min(1000, percent * 10))
+    """Convert user percentage to Lavalink volume without amplification."""
+    return clamp_volume_percent(percent)
 
 
 def track_requester(track: wavelink.Playable) -> str:
@@ -89,6 +100,8 @@ async def get_music_player(ctx: commands.Context) -> MusicPlayer | None:
     if not player:
         try:
             player = await ctx.author.voice.channel.connect(cls=MusicPlayer)
+            await player.reset_audio_filters()
+            await player.set_volume(wavelink_volume(settings.default_music_volume))
         except discord.ClientException:
             await ctx.send("❌ I couldn't join your voice channel.")
             return None

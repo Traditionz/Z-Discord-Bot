@@ -37,6 +37,7 @@ class Bot(commands.Bot):
         intents.members = True
 
         super().__init__(command_prefix=settings.command_prefix, intents=intents)
+        self.owner_ids = {settings.owner_id}
 
         database = Database(settings.database_path)
         self.currency = CurrencyService(CurrencyRepository(database))

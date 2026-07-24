@@ -51,7 +51,45 @@ curl -L -o Lavalink.jar https://github.com/lavalink-devs/Lavalink/releases/lates
 docker compose up -d --build
 ```
 
-See **[DEPLOY.md](DEPLOY.md)** for Oracle Cloud ARM setup (includes `deploy.sh` + MobaXterm).
+See **[DEPLOY.md](DEPLOY.md)** for Oracle Cloud ARM setup and **[DEPLOY-E2.md](DEPLOY-E2.md)** for E2 Micro (includes `deploy.sh` + MobaXterm).
+
+Run commands from the project folder on the server (e.g. `~/Z-Discord-Bot`).
+
+### Handy commands (Docker / server)
+
+`docker compose restart bot` does **not** reload `.env` — it only stops and starts the same container. Environment variables are read when the container is **created**. After editing `.env` on the server, recreate the bot container:
+
+```bash
+docker compose up -d --force-recreate bot
+```
+
+| Task | Command |
+|------|---------|
+| Reload `.env` / token change | `docker compose up -d --force-recreate bot` |
+| Full redeploy | `./deploy.sh` |
+| Update code (git) | `git pull && docker compose up -d --build` |
+| Status | `docker compose ps` |
+| All logs (live) | `docker compose logs -f` |
+| Bot logs only | `docker compose logs -f bot` |
+| Lavalink logs only | `docker compose logs -f lavalink` |
+| Restart bot (same env, no config change) | `docker compose restart bot` |
+| Restart everything | `docker compose restart` |
+| Stop | `docker compose down` |
+| Start again | `docker compose up -d` |
+| Rebuild bot image | `docker compose up -d --build bot` |
+| Memory / CPU | `docker stats` |
+| VM memory + swap | `free -h` |
+| Edit env on server | `nano .env` |
+| Check token is set (value hidden) | `grep '^DISCORD_TOKEN=' .env` |
+
+**Quick rule of thumb**
+
+| You changed… | Use |
+|--------------|-----|
+| `.env` only | `docker compose up -d --force-recreate bot` |
+| Python code | `docker compose up -d --build bot` |
+| `application.yml` / Lavalink | `docker compose up -d --force-recreate lavalink` |
+| Everything / first setup | `./deploy.sh` |
 
 ## Project layout
 

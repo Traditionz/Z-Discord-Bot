@@ -23,15 +23,6 @@ def format_duration(ms: int | None) -> str:
     return f"{minutes}:{seconds:02d}"
 
 
-def progress_bar(position: int, length: int, size: int = 14) -> str:
-    if length <= 0:
-        return "▬" * size
-    position = max(0, min(position, length))
-    index = int(size * position / length)
-    index = min(index, size - 1)
-    return ("▬" * index) + "🔘" + ("▬" * (size - index - 1))
-
-
 def user_volume(player_volume: int) -> int:
     """Return Lavalink volume as a user-facing percentage.
 

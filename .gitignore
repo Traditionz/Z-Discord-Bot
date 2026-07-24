@@ -9,7 +9,6 @@ venv/
 # Bot related
 images/
 pokemon_images/
-profiles.json
 .env
 data/
 

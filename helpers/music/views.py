@@ -21,6 +21,8 @@ class MusicControlView(discord.ui.View):
         super().__init__(timeout=None)
         self.player = player
         self.cog = cog
+        # Rebuilds must mirror live player state (emoji does not carry across messages).
+        self.pause_button.emoji = "▶️" if player.paused else "⏸️"
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if not interaction.guild or not interaction.user.voice or not interaction.user.voice.channel:
@@ -70,12 +72,9 @@ class MusicControlView(discord.ui.View):
 
     @discord.ui.button(label="Stop", emoji="⏹️", style=discord.ButtonStyle.danger, row=0)
     async def stop_button(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await interaction.response.defer()
+        await self.cog._delete_controller(self.player)
         await self.player.full_stop()
-        for item in self.children:
-            item.disabled = True
-        embed = build_now_playing_embed(self.player)
-        embed.description = "⏹️ Playback stopped and queue cleared."
-        await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Vol -", emoji="🔉", style=discord.ButtonStyle.secondary, row=1)
     async def volume_down(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:

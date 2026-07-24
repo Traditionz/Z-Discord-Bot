@@ -127,11 +127,11 @@ class Music(commands.Cog):
         logger.error("Track exception: %s", message[:2000])
 
         lower = message.lower()
-        if "action functions from script" in lower or "problematic youtube player script" in lower:
+        if "action functions from script" in lower or "problematic youtube player script" in lower or "must find sig function" in lower:
             await player.home.send(
                 "❌ **Playback failed** — outdated YouTube cipher.\n"
-                "Update `youtube-plugin` in `application.yml`, clear the plugins volume, "
-                "and recreate Lavalink."
+                "Ensure `remoteCipher` is set in `application.yml`, recreate Lavalink, "
+                "and clear old plugin jars if needed."
             )
         elif (
             "requires login" in lower

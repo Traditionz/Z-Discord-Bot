@@ -1,60 +1,67 @@
+import logging
+
 import discord
 from discord.ext import commands
 
+from helpers.embeds import Colors, EmbedBuilder
+
+logger = logging.getLogger(__name__)
+
 
 class SimpleExamples(commands.Cog):
-    """SimpleCog"""
+    """Small examples useful when learning discord.py patterns."""
 
-    def __init__(self, bot):
+    def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
 
-    @commands.command(name='repeat', aliases=['copy', 'mimic'])
-    async def do_repeat(self, ctx, *, our_input: str):
-        """Repeats your input.
-        In rewrite Context is automatically passed to our commands as the first argument after self."""
+    @commands.command(name="repeat", aliases=["copy", "mimic"])
+    async def repeat(self, ctx: commands.Context, *, text: str) -> None:
+        """Repeat the provided text."""
+        await ctx.send(text)
 
-        await ctx.send(our_input)
-
-    @commands.command(name='+', aliases=['plus'])
+    @commands.command(name="+", aliases=["plus"])
     @commands.guild_only()
-    async def do_addition(self, ctx, first: int, second: int):
-        """Performs addition on two integer values."""
-
+    async def addition(self, ctx: commands.Context, first: int, second: int) -> None:
+        """Add two integers."""
         total = first + second
-        await ctx.send(f'The sum of **{first}** and **{second}**  is  **{total}**')
+        embed = (
+            EmbedBuilder(title="Addition", color=Colors.EXAMPLE)
+            .set_description(f"The sum of **{first}** and **{second}** is **{total}**.")
+            .build()
+        )
+        await ctx.send(embed=embed)
 
-    @commands.command(name='embeds', hidden=True)
+    @commands.command(name="embeds", hidden=True)
     @commands.guild_only()
-    async def example_embed(self, ctx):
-        """Example embed.
-        Have a play around and visit the Visualizer."""
-
-        embed = discord.Embed(title='Example Embed',
-                              description='Showcasing the use of embeds...\nSee the visualizer for more info.',
-                              colour=0x98FB98)
-        embed.set_author(name='MysterialPy',
-                         url='https://gist.github.com/MysterialPy/public',
-                         icon_url='http://i.imgur.com/ko5A30P.png')
-        embed.set_image(url='http://i.imgur.com/ko5A30P.png')
-
-        embed.add_field(name='Embed Visualizer', value='[Click Here!](https://leovoel.github.io/embed-visualizer/)')
-        embed.add_field(name='Command Invoker', value=ctx.author.mention)
-        embed.set_footer(text='Made in Python', icon_url='http://i.imgur.com/5BFecvA.png')
-
-        await ctx.send(content='**A simple Embed for discord.py@rewrite in cogs.**', embed=embed)
+    async def example_embed(self, ctx: commands.Context) -> None:
+        """Demonstrate the shared embed builder."""
+        embed = (
+            EmbedBuilder(
+                title="Example Embed",
+                description="Showcasing the shared embed builder.\nSee the visualizer for more info.",
+                color=Colors.EXAMPLE,
+            )
+            .set_author(
+                name="MysterialPy",
+                url="https://gist.github.com/MysterialPy/public",
+                icon_url="http://i.imgur.com/ko5A30P.png",
+            )
+            .set_image("http://i.imgur.com/ko5A30P.png")
+            .add_field(
+                name="Embed Visualizer",
+                value="[Click Here!](https://leovoel.github.io/embed-visualizer/)",
+            )
+            .add_field(name="Command Invoker", value=ctx.author.mention)
+            .set_footer(text="Made in Python", icon_url="http://i.imgur.com/5BFecvA.png")
+            .build()
+        )
+        await ctx.send(content="**A simple embed built with `EmbedBuilder`.**", embed=embed)
 
     @commands.Cog.listener()
-    async def on_member_ban(self, guild, user):
-        """Event Listener which is called when a user is banned from the guild.
-        For more information:
-        http://discordpy.readthedocs.io/en/rewrite/api.html#discord.on_member_ban
-        Check above for a list of events.
-        """
-
-        print(f'{user.name}-{user.id} was banned from {guild.name}-{guild.id}')
+    async def on_member_ban(self, guild: discord.Guild, user: discord.User) -> None:
+        """Log member bans for moderation visibility."""
+        logger.info("%s (%s) was banned from %s (%s)", user.name, user.id, guild.name, guild.id)
 
 
-async def setup(bot):
-    # When we give bot.add_cog(), we use the name of the class, in this case
-    # SimpleCog. When we load the cog, we use the name of the file.
+async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(SimpleExamples(bot))

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.py[cod]
+.env
+.idea
+data/
+plugins/
+logs/
+*.md
+Lavalink.jar
+terminals/

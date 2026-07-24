@@ -1,33 +1,80 @@
-server: # REST and WS server
+server:
   port: 433
-  address: 127.0.0.1
+  # 0.0.0.0 is required for Docker (bot container must reach Lavalink).
+  # Keep Oracle Security List closed on port 433 — do not expose it publicly.
+  address: 0.0.0.0
   http2:
-    enabled: false # Whether to enable HTTP/2 support
+    enabled: false
+
 lavalink:
+  plugins:
+    # Keep this updated: https://github.com/lavalink-devs/youtube-source/releases
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.1"
+      snapshot: false
   server:
     password: "youshallnotpass"
     sources:
+      # Legacy built-in YouTube is deprecated; use youtube-plugin above.
       youtube: false
-      soundcloud: false
-      spotify: true
-      http: false
+      bandcamp: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      http: true
       local: false
-  plugins:
-    - dependency: "dev.lavalink.youtube:youtube-plugin:1.11.1"
-      snapshot: false
+      spotify: true
+    filters:
+      volume: true
+      equalizer: true
+      karaoke: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      distortion: true
+      rotation: true
+      channelMix: true
+      lowPass: true
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    opusEncodingQuality: 10
+    # HIGH reduces muffled/transcoded artifacts; MEDIUM can sound boomy on some sources.
+    resamplingQuality: HIGH
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    playerUpdateInterval: 5
+    youtubeSearchEnabled: true
+    soundcloudSearchEnabled: true
+
 plugins:
   youtube:
-    enabled: true # Whether this source can be used.
-    allowSearch: true # Whether "ytsearch:" and "ytmsearch:" can be used.
-    allowDirectVideoIds: true # Whether just video IDs can match. If false, only complete URLs will be loaded.
-    allowDirectPlaylistIds: true # Whether just playlist IDs can match. If false, only complete URLs will be loaded.
-    # The clients to use for track loading. See below for a list of valid clients.
-    # Clients are queried in the order they are given (so the first client is queried first and so on...)
+    enabled: true
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    # Clients are tried in order until one succeeds.
+    # See: https://github.com/lavalink-devs/youtube-source#available-clients
+    # Prefer Opus-capable clients first for cleaner playback (less FFmpeg transcoding).
     clients:
-      - MUSIC
-      - ANDROID_TESTSUITE
       - WEB
-      - TVHTML5EMBEDDED
+      - WEBEMBEDDED
+      - ANDROID_VR
+      - ANDROID_MUSIC
+      - MUSIC
+      - TVHTML5_SIMPLY
+    oauth:
+      # Enable if YouTube blocks your server IP ("confirm you're not a bot").
+      # Use a burner Google account. Lavalink prints a device code on first run.
+      enabled: false
+      # refreshToken: "paste token from Lavalink console after first OAuth login"
+    # Optional fallback if WEB clients still fail on your IP:
+    # pot:
+    #   token: "from https://github.com/iv-org/youtube-trusted-session-generator"
+    #   visitorData: "from the same tool"
+    # remoteCipher:
+    #   url: "http://localhost:8001"
+    #   password: "your_secret_password"
+
 metrics:
   prometheus:
     enabled: false
@@ -41,7 +88,6 @@ logging:
   level:
     root: INFO
     lavalink: INFO
-
   request:
     enabled: true
     includeClientInfo: true
@@ -49,7 +95,6 @@ logging:
     includeQueryString: true
     includePayload: true
     maxPayloadLength: 10000
-
   logback:
     rollingpolicy:
       max-file-size: 1GB

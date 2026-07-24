@@ -1,14 +1,88 @@
 # Z-Discord-Bot
 
-Discord Bot in the works...
+Discord bot built with **discord.py 2.7**, **Lavalink v4**, and **Wavelink 3.5**.
 
-Requirements:
+## Requirements
 
-- Lavalink.jar in project folder
-- Path of SQLite Database File set in Currency Cog file
-- Discord Token in .env file
+- Python 3.10+
+- FFmpeg (for voice features)
+- Lavalink server (`Lavalink.jar` in project root or elsewhere)
+- Discord bot token in `.env`
 
-Run:
+## Setup
 
-1. Enter "java -jar Lavalink.jar" in the terminal
-2. Run main.py
+1. Copy the environment template:
+   ```bash
+   copy .env.example .env
+   ```
+
+2. Edit `.env`:
+   ```env
+   DISCORD_TOKEN=your_token_here
+   DATABASE_PATH=data/zibot.db
+   PROFILES_PATH=profiles.json
+   LAVALINK_HOST=127.0.0.1
+   LAVALINK_PORT=433
+   LAVALINK_PASSWORD=youshallnotpass
+   ```
+
+3. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Start Lavalink (restart after changing `application.yml`):
+   ```bash
+   java -jar Lavalink.jar
+   ```
+   On first run Lavalink downloads `youtube-plugin-1.18.1`. If you previously used an older plugin,
+   delete everything in `plugins/` before restarting.
+
+5. Start the bot:
+   ```bash
+   python main.py
+   ```
+
+### Docker (recommended for servers)
+
+```bash
+cp .env.example .env   # edit with your token
+curl -L -o Lavalink.jar https://github.com/lavalink-devs/Lavalink/releases/latest/download/Lavalink.jar
+docker compose up -d --build
+```
+
+See **[DEPLOY.md](DEPLOY.md)** for Oracle Cloud ARM setup (includes `deploy.sh` + MobaXterm).
+
+## Project layout
+
+```
+config.py                 # Environment-driven settings
+main.py                   # Bot entry point and service wiring
+database/                 # SQLite connection + repositories
+services/                 # Business logic (currency, etc.)
+helpers/                  # Shared embeds, music player/views/utils
+cogs/                     # Discord cog classes only
+  currency.py
+  fun.py
+  members.py
+  music.py
+  pokemon.py
+  simple_examples.py
+  utils.py
+```
+
+## Notes
+
+- Currency data is stored in SQLite via a lightweight repository. SQLAlchemy is intentionally not used because the schema is a single table.
+- Shared embeds should use `helpers.embeds.EmbedBuilder`.
+- Owner utility commands live in `cogs.utils`.
+
+## YouTube playback troubleshooting
+
+The error `Must find action functions from script ... base.js` means the **youtube-plugin** is too old for YouTube's current player scripts.
+
+1. Update `application.yml` to the latest `dev.lavalink.youtube:youtube-plugin` version.
+2. Delete cached jars in `plugins/` and restart Lavalink.
+3. Update `Lavalink.jar` to the latest [Lavalink release](https://github.com/lavalink-devs/Lavalink/releases).
+4. If playback still fails, your IP may be flagged by YouTube. Enable OAuth in `plugins.youtube.oauth` (burner account only).
+5. Optional: run [youtube-trusted-session-generator](https://github.com/iv-org/youtube-trusted-session-generator) and set `pot.token` / `pot.visitorData` in `application.yml`.

@@ -1,83 +1,98 @@
+import asyncio
+import logging
 import random
 
+import aiohttp
 import discord
-import requests
 from discord.ext import commands
 
-from cogs.repository.currency_repository import CurrencyRepository
+from helpers.embeds import Colors, EmbedBuilder
+
+logger = logging.getLogger(__name__)
+POKEAPI_LIST_URL = "https://pokeapi.co/api/v2/pokemon?limit=10000"
 
 
 class Pokemon(commands.Cog):
-    """
-        Pokemon data sample:
-        {
-            "count": 1304,
-            "next": null,
-            "previous": null,
-            "results": [
-                {
-                    "name": "bulbasaur",
-                    "url": "https://pokeapi.co/api/v2/pokemon/1/"
-                },
-                {
-                    "name": "ivysaur",
-                    "url": "https://pokeapi.co/api/v2/pokemon/2/"
-                }
-            ]
-        }
-    """
-    POKEMON_DATA = None
-    SPRITE_POSITION = [
-        "front_default",
-        "back_default"
-    ]
+    """Pokemon guessing mini-game."""
 
-    def __init__(self, bot):
+    SPRITE_POSITIONS = ("front_default", "back_default")
+
+    def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
-        self.currency_db = CurrencyRepository()
+        self.pokemon_names: list[dict[str, str]] = []
+
+    async def cog_load(self) -> None:
+        """Fetch the Pokemon index once when the cog loads."""
         try:
-            response = requests.get("https://pokeapi.co/api/v2/pokemon?limit=10000")
-            self.POKEMON_DATA = response.json()
-        except Exception as e:
-            print(f"Error retrieving pokemon data. {str(e)}")
+            async with aiohttp.ClientSession() as session:
+                async with session.get(POKEAPI_LIST_URL) as response:
+                    response.raise_for_status()
+                    payload = await response.json()
+                    self.pokemon_names = payload.get("results", [])
+        except aiohttp.ClientError:
+            logger.exception("Failed to load Pokemon data from PokeAPI")
 
-
-    @commands.command(name='poke-guess')
+    @commands.command(name="poke-guess")
     @commands.guild_only()
-    async def _pokemon_guessing_game(self, ctx: commands.Context):
-        """Guess the image of the Pokemon for coins."""
+    async def pokemon_guessing_game(self, ctx: commands.Context) -> None:
+        """Guess the Pokemon image to earn coins."""
         reward = 50
 
-        channel = ctx.message.channel
+        if not self.pokemon_names:
+            await ctx.send(f"{ctx.author.mention} - No Pokemon data available at this time.")
+            return
 
-        if self.POKEMON_DATA is None:
-            return ctx.send(f"{ctx.author.mention} - No Pokemon data available at this time.")
+        selected = random.choice(self.pokemon_names)
+        pokemon_name = selected["name"]
+        pokemon_url = selected["url"]
 
-        pokemon_name_url = random.choice(self.POKEMON_DATA.get('results'))
+        prompt = EmbedBuilder(
+            title=f"Guess the Pokemon name for {reward} coins!",
+            color=Colors.INFO,
+        ).build()
 
-        title = "Guess the Pokemon Name for " + str(reward) + " coins!"
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(pokemon_url) as response:
+                    response.raise_for_status()
+                    pokemon_data = await response.json()
+        except aiohttp.ClientError:
+            await ctx.send("Could not load Pokemon details. Try again later.")
+            return
 
-        embed = discord.Embed(title=title)
+        sprites = pokemon_data.get("sprites", {})
+        sprite_key = random.choice(self.SPRITE_POSITIONS)
+        image_url = sprites.get(sprite_key)
 
-        pokemon_name = pokemon_name_url.get('name')
-        pokemon_url = pokemon_name_url.get('url')
-        response = requests.get(pokemon_url)
-        pokemon_data = response.json()
-        pokemon_image_url = pokemon_data.get('sprites').get(random.choice(self.SPRITE_POSITION))
-        embed.set_image(url=pokemon_image_url)
+        if not image_url:
+            await ctx.send("Could not find a sprite for that Pokemon.")
+            return
 
-        await ctx.send(embed=embed)
+        prompt.set_image(url=image_url)
+        await ctx.send(embed=prompt)
 
-        def check(m):
-            pokemon_name_alts = pokemon_name.split("-")
-            return m.content.lower() == pokemon_name_alts[0].lower() and m.channel == channel
+        def check(message: discord.Message) -> bool:
+            guess = message.content.lower()
+            base_name = pokemon_name.split("-")[0].lower()
+            return guess == base_name and message.channel == ctx.channel
 
-        msg = await self.bot.wait_for('message', check=check)
+        try:
+            winning_message = await self.bot.wait_for("message", check=check, timeout=60.0)
+        except asyncio.TimeoutError:
+            reveal = EmbedBuilder(
+                title="Time's up!",
+                description=f"The Pokemon was **{pokemon_name.title()}**.",
+                color=Colors.WARNING,
+            ).build()
+            await ctx.send(embed=reveal)
+            return
 
-        result_embed = self.currency_db.give_coins(msg_data=msg, low=0, high=reward, coins_range=False)
+        reward_embed = self.bot.currency.award_coins(
+            winning_message.author,
+            amount=reward,
+        )
+        await ctx.send(embed=reward_embed)
 
-        await ctx.send(embed=result_embed)
 
-
-async def setup(bot):
+async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(Pokemon(bot))

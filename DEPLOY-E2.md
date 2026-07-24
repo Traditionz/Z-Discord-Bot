@@ -141,6 +141,31 @@ Healthy signs:
 
 Detach from logs: `Ctrl+C` (containers keep running).
 
+### First deploy: authorize YouTube once
+
+Docker enables YouTube OAuth automatically because cloud-provider IP addresses
+are commonly challenged. Follow the device-login URL and code shown by:
+
+```bash
+docker compose logs -f lavalink
+```
+
+Use a burner Google account, not your primary account. After authorization,
+copy the refresh token printed by Lavalink into the server's `.env`:
+
+```env
+YOUTUBE_OAUTH_REFRESH_TOKEN=the_printed_refresh_token
+```
+
+Recreate Lavalink so Docker loads the new environment variable:
+
+```bash
+docker compose up -d --force-recreate lavalink
+```
+
+Future deploys read the saved token automatically; you do not need to edit
+`application.yml`. Keep `.env` private and never commit the refresh token.
+
 ## 8. Verify in Discord
 
 1. Invite the bot if needed (Connect + Speak + Send Messages).

@@ -54,6 +54,13 @@ if ! grep -q '^DISCORD_TOKEN=.\+' .env 2>/dev/null; then
   warn "DISCORD_TOKEN is empty in .env. The bot will not connect until you set it."
 fi
 
+# Oracle/cloud deployments commonly need OAuth because YouTube challenges
+# datacenter IP addresses. Keep local Docker OAuth off unless explicitly enabled.
+if ! grep -q '^YOUTUBE_OAUTH_ENABLED=' .env 2>/dev/null; then
+  info "Enabling YouTube OAuth for this server deployment..."
+  printf '\nYOUTUBE_OAUTH_ENABLED=true\n' >> .env
+fi
+
 # --- Start containers (Docker runs the bot + Lavalink) -----------------------
 
 info "Building and starting containers..."
@@ -65,3 +72,9 @@ echo "  docker compose logs -f bot      # bot only"
 echo "  docker compose logs -f lavalink # lavalink only"
 echo "  docker compose restart bot      # restart bot after .env change"
 echo "  docker compose down             # stop everything"
+
+if ! grep -q '^YOUTUBE_OAUTH_REFRESH_TOKEN=.\+' .env 2>/dev/null; then
+  warn "YouTube OAuth needs one-time authorization on a new server."
+  warn "Run: docker compose logs -f lavalink"
+  warn "Follow the device-login prompt, then save the printed refresh token in .env."
+fi

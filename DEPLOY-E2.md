@@ -156,6 +156,8 @@ docker compose up -d --force-recreate bot
 
 Cloud-provider IPs are commonly challenged by YouTube (`Sign in to confirm you're not a bot`). `deploy.sh` enables OAuth; you still authorize a burner Google account once.
 
+**Important:** OAuth only helps when the **`TV`** client is in `application.yml` (already configured in this repo). Other clients (`WEB`, `ANDROID_*`) do **not** use the refresh token for playback.
+
 ```bash
 docker compose logs -f lavalink
 ```
@@ -280,7 +282,8 @@ If it still dies under load:
 |---------|-----|
 | Permission denied on Docker | Log out/in after `usermod -aG docker`, then `./deploy.sh` |
 | Bot can't reach Lavalink | `.env` must not force `LAVALINK_HOST=127.0.0.1` under Docker |
-| YouTube “requires login” / “not a bot” | Complete OAuth once; set `YOUTUBE_OAUTH_REFRESH_TOKEN` in `.env`; recreate Lavalink |
+| YouTube “requires login” / “not a bot” | Confirm `TV` is in clients list; complete OAuth; set `YOUTUBE_OAUTH_REFRESH_TOKEN`; recreate Lavalink |
+| OAuth set but still fails | OAuth only applies via `TV` client — older configs without `TV` ignore the refresh token |
 | Device code vs refresh token | Short `XXX-XXX-XXXX` = device code; long `1//...` = refresh token for `.env` |
 | `.env` change ignored | Use `--force-recreate`, not `restart` |
 | `DISCORD_TOKEN` missing | Edit `.env`, then `docker compose up -d --force-recreate bot` |

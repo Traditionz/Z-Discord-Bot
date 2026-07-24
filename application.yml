@@ -54,17 +54,19 @@ plugins:
     allowDirectPlaylistIds: true
     # Clients are tried in order until one succeeds.
     # See: https://github.com/lavalink-devs/youtube-source#available-clients
-    # Prefer Opus-capable clients first for cleaner playback (less FFmpeg transcoding).
+    # MUSIC = search only. TV = the OAuth playback client (required on cloud IPs).
+    # Other clients do not use OAuth; without TV, a refresh token does nothing.
     clients:
+      - MUSIC
+      - TV
+      - ANDROID_VR
       - WEB
       - WEBEMBEDDED
-      - ANDROID_VR
       - ANDROID_MUSIC
-      - MUSIC
       - TVHTML5_SIMPLY
     oauth:
-      # Local Java runs default to OAuth off. Docker Compose enables it for cloud
-      # deployments, where YouTube commonly challenges datacenter IP addresses.
+      # Local Java runs default to OAuth off. Docker Compose / deploy.sh enable it
+      # for cloud deployments, where YouTube commonly challenges datacenter IPs.
       # Use a burner Google account for the one-time device authorization.
       enabled: ${YOUTUBE_OAUTH_ENABLED:false}
       # Empty on the first deploy; Lavalink then prints a device code and token.

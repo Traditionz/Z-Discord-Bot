@@ -113,18 +113,39 @@ class Music(commands.Cog):
         if not player or not player.home:
             return
 
-        message = payload.exception.message if payload.exception else "Unknown playback error"
-        logger.error("Track exception: %s", message)
-
-        hint = (
-            "YouTube rejected playback. Restart Lavalink after updating `application.yml`, "
-            "delete the old `plugins/youtube-plugin-*.jar`, and try again. "
-            "If it persists, enable YouTube OAuth in `application.yml` using a burner account."
-        )
-        if "action functions from script" in message or "Problematic YouTube player script" in message:
-            await player.home.send(f"❌ **Playback failed** — outdated YouTube cipher.\n{hint}")
+        exc = payload.exception
+        if exc is None:
+            message = "Unknown playback error"
         else:
-            await player.home.send(f"❌ **Playback failed:** `{message}`")
+            message = str(
+                getattr(exc, "message", None)
+                or getattr(exc, "cause", None)
+                or exc
+            )
+        # Discord messages are capped at 2000 chars; stack traces must be truncated.
+        short = message.replace("\n", " ")[:280]
+        logger.error("Track exception: %s", message[:2000])
+
+        lower = message.lower()
+        if "action functions from script" in lower or "problematic youtube player script" in lower:
+            await player.home.send(
+                "❌ **Playback failed** — outdated YouTube cipher.\n"
+                "Update `youtube-plugin` in `application.yml`, clear the plugins volume, "
+                "and recreate Lavalink."
+            )
+        elif (
+            "requires login" in lower
+            or "not a bot" in lower
+            or "all clients failed" in lower
+        ):
+            await player.home.send(
+                "❌ **YouTube blocked this server IP.**\n"
+                "Ensure `TV` is in `application.yml` clients, OAuth is enabled, and "
+                "`YOUTUBE_OAUTH_REFRESH_TOKEN` is set in `.env`, then:\n"
+                "`docker compose up -d --force-recreate lavalink`"
+            )
+        else:
+            await player.home.send(f"❌ **Playback failed:** `{short}`")
 
     @commands.Cog.listener()
     async def on_wavelink_track_start(self, payload: wavelink.TrackStartEventPayload) -> None:

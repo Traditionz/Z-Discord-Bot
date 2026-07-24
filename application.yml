@@ -12,7 +12,7 @@ lavalink:
     - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.1"
       snapshot: false
   server:
-    password: "youshallnotpass"
+    password: "${LAVALINK_PASSWORD:youshallnotpass}"
     sources:
       # Legacy built-in YouTube is deprecated; use youtube-plugin above.
       youtube: false
@@ -63,10 +63,13 @@ plugins:
       - MUSIC
       - TVHTML5_SIMPLY
     oauth:
-      # Enable if YouTube blocks your server IP ("confirm you're not a bot").
-      # Use a burner Google account. Lavalink prints a device code on first run.
-      enabled: false
-      # refreshToken: "paste token from Lavalink console after first OAuth login"
+      # Local Java runs default to OAuth off. Docker Compose enables it for cloud
+      # deployments, where YouTube commonly challenges datacenter IP addresses.
+      # Use a burner Google account for the one-time device authorization.
+      enabled: ${YOUTUBE_OAUTH_ENABLED:false}
+      # Empty on the first deploy; Lavalink then prints a device code and token.
+      # Save that token as YOUTUBE_OAUTH_REFRESH_TOKEN in the server's .env.
+      refreshToken: "${YOUTUBE_OAUTH_REFRESH_TOKEN:}"
     # Optional fallback if WEB clients still fail on your IP:
     # pot:
     #   token: "from https://github.com/iv-org/youtube-trusted-session-generator"
@@ -88,6 +91,8 @@ logging:
   level:
     root: INFO
     lavalink: INFO
+    # Required to display the one-time YouTube OAuth device code and refresh token.
+    dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO
   request:
     enabled: true
     includeClientInfo: true

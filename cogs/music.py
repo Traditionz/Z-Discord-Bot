@@ -7,13 +7,13 @@ import discord
 import wavelink
 from discord.ext import commands
 
-from helpers.music.embeds import build_now_playing_embed, build_queue_embed
-from helpers.music.player import MusicPlayer
 from config import settings
+from helpers.music.embeds import CONTROLLER_EMBED_TITLE, build_now_playing_embed, build_queue_embed
+from helpers.music.player import MusicPlayer
 from helpers.music.utils import (
+    format_duration,
     get_music_player,
     tag_tracks,
-    user_volume,
     wavelink_volume,
 )
 from helpers.music.views import MusicControlView, QueuePaginator
@@ -26,6 +26,8 @@ class Music(commands.Cog):
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        # guild_id -> home channel for cleanup if voice_client is already gone
+        self._home_channels: dict[int, discord.abc.Messageable] = {}
 
     async def seek_relative(self, player: MusicPlayer, seconds: int) -> None:
         if not player.current:
@@ -43,9 +45,64 @@ class Music(commands.Cog):
             return None
         return tag_tracks(tracks, ctx.author)
 
+    def _is_controller_message(self, message: discord.Message) -> bool:
+        if not self.bot.user or message.author.id != self.bot.user.id:
+            return False
+        if not message.embeds:
+            return False
+        return message.embeds[0].title == CONTROLLER_EMBED_TITLE
+
+    async def _cleanup_stale_controllers(
+        self,
+        channel: discord.abc.Messageable,
+        keep: discord.Message | None,
+    ) -> None:
+        """Delete duplicate controller embeds in recent channel history."""
+        if not isinstance(channel, discord.TextChannel | discord.Thread | discord.VoiceChannel):
+            return
+
+        try:
+            async for message in channel.history(limit=40):
+                if keep is not None and message.id == keep.id:
+                    continue
+                if not self._is_controller_message(message):
+                    continue
+                try:
+                    await message.delete()
+                except discord.HTTPException:
+                    pass
+        except discord.HTTPException:
+            logger.debug("Could not scan channel history for stale controllers", exc_info=True)
+
+    async def _delete_controller(self, player: MusicPlayer) -> None:
+        """Remove the active controller and any duplicates."""
+        home = player.home
+        if player.guild:
+            self._home_channels.pop(player.guild.id, None)
+
+        if player.controller_message:
+            try:
+                await player.controller_message.delete()
+            except discord.HTTPException:
+                pass
+            player.controller_message = None
+
+        if home:
+            await self._cleanup_stale_controllers(home, None)
+
     async def _ensure_controller(self, player: MusicPlayer) -> None:
+        """Keep exactly one controller embed in the home channel.
+
+        Strategy:
+        1. Prefer editing the known controller message (preserves message identity).
+        2. If missing/uneditable, send a new one, then delete older duplicates.
+        Button emoji state is rebuilt from the live player (does not carry across messages).
+        """
         if not player.home:
             return
+
+        if player.guild:
+            self._home_channels[player.guild.id] = player.home
 
         embed = build_now_playing_embed(player)
         view = MusicControlView(player, self)
@@ -53,11 +110,15 @@ class Music(commands.Cog):
         if player.controller_message:
             try:
                 await player.controller_message.edit(embed=embed, view=view)
+                await self._cleanup_stale_controllers(player.home, player.controller_message)
                 return
             except discord.HTTPException:
                 player.controller_message = None
 
-        player.controller_message = await player.home.send(embed=embed, view=view)
+        # Create first so the live view is never gap-less, then prune duplicates.
+        new_message = await player.home.send(embed=embed, view=view)
+        await self._cleanup_stale_controllers(player.home, new_message)
+        player.controller_message = new_message
 
     async def _enqueue_and_maybe_play(
         self,
@@ -80,12 +141,13 @@ class Music(commands.Cog):
         return 1
 
     async def _ensure_playback(self, player: MusicPlayer) -> None:
-        """Start playback when idle but tracks remain in the queue."""
+        """Start playback when idle but tracks remain; remove controller when done."""
         if player.playing and player.current:
+            await self._ensure_controller(player)
             return
 
         if player.queue.is_empty:
-            await self._ensure_controller(player)
+            await self._delete_controller(player)
             return
 
         await player.play_next(volume=wavelink_volume(settings.default_music_volume))
@@ -95,9 +157,12 @@ class Music(commands.Cog):
         """Advance the queue when a track finishes naturally."""
         player = cast(MusicPlayer | None, payload.player)
         if not player or not player.connected:
+            if player:
+                await self._delete_controller(player)
             return
 
         if payload.reason == "cleanup":
+            await self._delete_controller(player)
             return
 
         if payload.reason not in ("finished", "loadFailed"):
@@ -122,12 +187,15 @@ class Music(commands.Cog):
                 or getattr(exc, "cause", None)
                 or exc
             )
-        # Discord messages are capped at 2000 chars; stack traces must be truncated.
         short = message.replace("\n", " ")[:280]
         logger.error("Track exception: %s", message[:2000])
 
         lower = message.lower()
-        if "action functions from script" in lower or "problematic youtube player script" in lower or "must find sig function" in lower:
+        if (
+            "action functions from script" in lower
+            or "problematic youtube player script" in lower
+            or "must find sig function" in lower
+        ):
             await player.home.send(
                 "❌ **Playback failed** — outdated YouTube cipher.\n"
                 "Ensure `remoteCipher` is set in `application.yml`, recreate Lavalink, "
@@ -158,13 +226,29 @@ class Music(commands.Cog):
     async def on_wavelink_inactive_player(self, player: wavelink.Player) -> None:
         music_player = cast(MusicPlayer, player)
         await music_player.full_stop()
-        if music_player.home and music_player.controller_message:
-            try:
-                embed = build_now_playing_embed(music_player)
-                embed.description = "👋 Left the voice channel due to inactivity."
-                await music_player.controller_message.edit(embed=embed, view=None)
-            except discord.HTTPException:
-                pass
+        await self._delete_controller(music_player)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(
+        self,
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ) -> None:
+        """Delete the controller when the bot leaves a voice channel."""
+        if not self.bot.user or member.id != self.bot.user.id:
+            return
+        if before.channel is None or after.channel is not None:
+            return
+
+        player = cast(MusicPlayer | None, member.guild.voice_client)
+        if player:
+            await self._delete_controller(player)
+            return
+
+        home = self._home_channels.pop(member.guild.id, None)
+        if home:
+            await self._cleanup_stale_controllers(home, None)
 
     @commands.command(name="play", aliases=["p"])
     @commands.guild_only()
@@ -179,6 +263,7 @@ class Music(commands.Cog):
             return
 
         await self._enqueue_and_maybe_play(ctx, player, tracks)
+        await self._ensure_controller(player)
         await self._ensure_playback(player)
 
     @commands.command(name="add_track", aliases=["add", "enqueue"])
@@ -194,6 +279,7 @@ class Music(commands.Cog):
             return
 
         await self._enqueue_and_maybe_play(ctx, player, tracks)
+        await self._ensure_controller(player)
         await self._ensure_playback(player)
 
     @commands.command(name="skip", aliases=["s", "next", "skipto"])
@@ -210,9 +296,14 @@ class Music(commands.Cog):
             return
 
         if position is None:
-            await player.skip_and_advance(volume=wavelink_volume(settings.default_music_volume))
+            next_track = await player.skip_and_advance(
+                volume=wavelink_volume(settings.default_music_volume)
+            )
             await ctx.message.add_reaction("⏭️")
-            await self._ensure_controller(player)
+            if next_track is None and (not player.playing or not player.current):
+                await self._delete_controller(player)
+            else:
+                await self._ensure_controller(player)
             return
 
         try:
@@ -264,20 +355,14 @@ class Music(commands.Cog):
             await ctx.send("🎵 Nothing is playing.")
             return
 
+        await self._delete_controller(player)
         await player.full_stop()
-        if player.controller_message:
-            try:
-                embed = build_now_playing_embed(player)
-                embed.description = "⏹️ Playback stopped and queue cleared."
-                await player.controller_message.edit(embed=embed, view=None)
-            except discord.HTTPException:
-                pass
         await ctx.message.add_reaction("⏹️")
 
     @commands.command(name="set_volume", aliases=["volume", "vol"])
     @commands.guild_only()
     async def set_volume(self, ctx: commands.Context, percent: int) -> None:
-        """Set player volume from 0 to 50."""
+        """Set player volume from 0 to the configured maximum."""
         player = cast(MusicPlayer | None, ctx.voice_client)
         if not player:
             await ctx.send("🎵 Join voice and start playback first.")
@@ -350,13 +435,37 @@ class Music(commands.Cog):
     @commands.command(name="nowplaying", aliases=["np"])
     @commands.guild_only()
     async def nowplaying(self, ctx: commands.Context) -> None:
-        """Show the currently playing track."""
+        """Refresh the music controller embed (does not spam a second panel)."""
         player = cast(MusicPlayer | None, ctx.voice_client)
         if not player or not player.current:
             await ctx.send("🎵 Nothing is playing.")
             return
 
-        await ctx.send(embed=build_now_playing_embed(player))
+        player.home = ctx.channel
+        await self._ensure_controller(player)
+        await ctx.message.add_reaction("🎶")
+
+    @commands.command(name="time", aliases=["remaining", "left", "t"])
+    @commands.guild_only()
+    async def time_left(self, ctx: commands.Context) -> None:
+        """Show elapsed / total / remaining time for the current track."""
+        player = cast(MusicPlayer | None, ctx.voice_client)
+        if not player or not player.current:
+            await ctx.send("🎵 Nothing is playing.")
+            return
+
+        position = int(player.position or 0)
+        length = int(player.current.length or 0)
+        if length <= 0:
+            await ctx.send("⏱️ This track has no fixed duration (live/stream).")
+            return
+
+        remaining = max(0, length - position)
+        status = "paused" if player.paused else "playing"
+        await ctx.send(
+            f"⏱️ `{format_duration(position)} / {format_duration(length)}` "
+            f"— **{format_duration(remaining)}** left ({status})"
+        )
 
     @commands.command(name="shuffle")
     @commands.guild_only()

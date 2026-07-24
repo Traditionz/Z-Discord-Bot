@@ -61,6 +61,7 @@ class Bot(commands.Bot):
 
     async def on_ready(self) -> None:
         logger.info("Bot logged in as %s (%s)", self.user, self.user.id if self.user else "unknown")
+        logger.info("Environment: %s", settings.bot_env)
         logger.info("Loaded %s cogs: %s", len(self.cogs), ", ".join(self.cogs.keys()))
 
     async def on_wavelink_node_ready(self, payload: wavelink.NodeReadyEventPayload) -> None:

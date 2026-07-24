@@ -11,20 +11,27 @@ Discord bot built with **discord.py 2.7**, **Lavalink v4**, and **Wavelink 3.5**
 
 ## Setup
 
+### Local testing (recommended)
+
+Use a separate Discord **dev bot** so production on Oracle can stay online.
+
 1. Copy the environment template:
    ```bash
    copy .env.example .env
    ```
 
-2. Edit `.env`:
+2. Edit `.env` for local use:
    ```env
-   DISCORD_TOKEN=your_token_here
-   DATABASE_PATH=data/zibot.db
-   PROFILES_PATH=profiles.json
+   BOT_ENV=local
+   DISCORD_DEV_TOKEN=your_dev_bot_token
+   DISCORD_TOKEN=your_prod_token_optional_here
    LAVALINK_HOST=127.0.0.1
    LAVALINK_PORT=433
    LAVALINK_PASSWORD=youshallnotpass
    ```
+
+   - `BOT_ENV=local` → bot uses `DISCORD_DEV_TOKEN`
+   - Docker / Oracle sets `BOT_ENV=production` → bot uses `DISCORD_TOKEN`
 
 3. Install dependencies:
    ```bash
@@ -35,13 +42,13 @@ Discord bot built with **discord.py 2.7**, **Lavalink v4**, and **Wavelink 3.5**
    ```bash
    java -jar Lavalink.jar
    ```
-   On first run Lavalink downloads `youtube-plugin-1.18.1`. If you previously used an older plugin,
-   delete everything in `plugins/` before restarting.
+   Or with Docker: `docker compose up -d lavalink` then `python main.py`.
 
 5. Start the bot:
    ```bash
    python main.py
    ```
+   Startup logs show `Environment: local` (or `production`).
 
 ### Docker (recommended for servers)
 

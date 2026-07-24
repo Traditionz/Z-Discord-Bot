@@ -284,6 +284,8 @@ If it still dies under load:
 | Bot can't reach Lavalink | `.env` must not force `LAVALINK_HOST=127.0.0.1` under Docker |
 | YouTube “requires login” / “not a bot” | Confirm `TV` is in clients list; complete OAuth; set `YOUTUBE_OAUTH_REFRESH_TOKEN`; recreate Lavalink |
 | OAuth set but still fails | OAuth only applies via `TV` client — older configs without `TV` ignore the refresh token |
+| YouTube “Must find sig function” | `remoteCipher` in `application.yml` (public yt-cipher); recreate Lavalink |
+| Bot can't connect to Lavalink on startup | Normal race on E2 — Lavalink boots slowly; bot retries automatically |
 | Device code vs refresh token | Short `XXX-XXX-XXXX` = device code; long `1//...` = refresh token for `.env` |
 | `.env` change ignored | Use `--force-recreate`, not `restart` |
 | `DISCORD_TOKEN` missing | Edit `.env`, then `docker compose up -d --force-recreate bot` |

@@ -117,10 +117,9 @@ cogs/                     # Discord cog classes only
 
 ## YouTube playback troubleshooting
 
-The error `Must find action functions from script ... base.js` means the **youtube-plugin** is too old for YouTube's current player scripts.
+The error `Must find sig function` / `Must find action functions from script ... base.js` means local cipher extraction can't parse YouTube's current player scripts.
 
-1. Update `application.yml` to the latest `dev.lavalink.youtube:youtube-plugin` version.
-2. Delete cached jars in `plugins/` and restart Lavalink.
-3. Update `Lavalink.jar` to the latest [Lavalink release](https://github.com/lavalink-devs/Lavalink/releases).
-4. If playback still fails, your IP may be flagged by YouTube. Enable OAuth in `plugins.youtube.oauth` (burner account only).
-5. Optional: run [youtube-trusted-session-generator](https://github.com/iv-org/youtube-trusted-session-generator) and set `pot.token` / `pot.visitorData` in `application.yml`.
+1. Use a **remote cipher** server (`plugins.youtube.remoteCipher` in `application.yml` — already pointed at the public [yt-cipher](https://github.com/kikkia/yt-cipher) instance).
+2. Keep `youtube-plugin` on the latest release and recreate Lavalink after config changes.
+3. On cloud VMs, enable YouTube **OAuth** with the **`TV`** client (see [DEPLOY-E2.md](DEPLOY-E2.md)).
+4. Optional: run [youtube-trusted-session-generator](https://github.com/iv-org/youtube-trusted-session-generator) and set `pot.token` / `pot.visitorData` for WEB clients.

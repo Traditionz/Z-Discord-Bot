@@ -72,13 +72,19 @@ plugins:
       # Empty on the first deploy; Lavalink then prints a device code and token.
       # Save that token as YOUTUBE_OAUTH_REFRESH_TOKEN in the server's .env.
       refreshToken: "${YOUTUBE_OAUTH_REFRESH_TOKEN:}"
+    # Local cipher extraction in youtube-plugin 1.18.1 breaks when YouTube
+    # rotates player scripts ("Must find sig function"). Use a remote cipher
+    # server instead. Public instance is fine for personal bots; self-host
+    # yt-cipher for production reliability: https://github.com/kikkia/yt-cipher
+    remoteCipher:
+      url: "${YOUTUBE_REMOTE_CIPHER_URL:https://cipher.kikkia.dev/}"
+      userAgent: "z-discord-bot"
+      # Only needed for a self-hosted cipher that sets API_TOKEN:
+      # password: "${YOUTUBE_REMOTE_CIPHER_PASSWORD:}"
     # Optional fallback if WEB clients still fail on your IP:
     # pot:
     #   token: "from https://github.com/iv-org/youtube-trusted-session-generator"
     #   visitorData: "from the same tool"
-    # remoteCipher:
-    #   url: "http://localhost:8001"
-    #   password: "your_secret_password"
 
 metrics:
   prometheus:

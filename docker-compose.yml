@@ -4,14 +4,18 @@ services:
     container_name: zibot-lavalink
     restart: unless-stopped
     working_dir: /opt/lavalink
-    command: ["java", "-jar", "Lavalink.jar"]
+    # E2 micro (~1 GB RAM): keep Java heap small.
+    command: ["java", "-Xms64m", "-Xmx256m", "-jar", "Lavalink.jar"]
     volumes:
       - ./Lavalink.jar:/opt/lavalink/Lavalink.jar:ro
       - ./application.yml:/opt/lavalink/application.yml:ro
       - lavalink-plugins:/opt/lavalink/plugins
       - lavalink-logs:/opt/lavalink/logs
-    ports:
-      - "433:433"
+    # Do not publish 433 to the internet unless you know you need it.
+    # Bot reaches Lavalink over the Docker network as hostname "lavalink".
+    expose:
+      - "433"
+    mem_limit: 384m
 
   bot:
     build: .
@@ -26,6 +30,7 @@ services:
       - ./data:/app/data
     depends_on:
       - lavalink
+    mem_limit: 256m
 
 volumes:
   lavalink-plugins:

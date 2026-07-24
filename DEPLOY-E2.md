@@ -1,6 +1,19 @@
-# Deploy on Oracle E2 Micro (Ubuntu) with MobaXterm
+# Deploy on Oracle E2 Micro (Ubuntu) with MobaXterm + deploy.sh
 
 E2 Micro is typically **1 OCPU / ~1 GB RAM (AMD x86_64)**. That is tight for Lavalink + a Discord bot. This guide uses Docker with low Java memory settings and a **swap file** so the VM does not crash.
+
+### deploy.sh vs Docker — what runs what?
+
+| | `deploy.sh` | Docker (`docker compose`) |
+|---|-------------|---------------------------|
+| **Where it runs** | On the Ubuntu VM (your shell over SSH) | Inside Linux containers |
+| **When** | You run it manually when setting up or updating | Runs continuously after `deploy.sh` finishes |
+| **Purpose** | Automates setup: install Docker, download Lavalink, create `.env`, enable YouTube OAuth flag, then **starts** Docker | Actually runs **Lavalink + bot** 24/7 with auto-restart |
+
+```
+MobaXterm SSH  →  ./deploy.sh  →  docker compose up  →  [lavalink container] [bot container]
+     (you)            (host)            (Docker)              (always running)
+```
 
 ## 0. Before you start (Oracle console)
 
@@ -11,24 +24,37 @@ E2 Micro is typically **1 OCPU / ~1 GB RAM (AMD x86_64)**. That is tight for Lav
    - Do **not** open Lavalink port `433` to the internet.
 4. Username is usually `ubuntu` on Ubuntu images.
 
+### Security List (UI path)
+
+1. ☰ → **Networking** → **Virtual Cloud Networks**.
+2. Open the VCN used by your VM.
+3. Left menu → **Security Lists** → open the list for your subnet (often `Default Security List...`).
+4. **Add Ingress Rules**:
+   - Source CIDR: your public IP with `/32` (e.g. `203.0.113.25/32`)
+   - Protocol: TCP
+   - Destination port: `22`
+
 ## 1. Connect with MobaXterm
 
 1. Open MobaXterm → **Session** → **SSH**.
 2. Remote host: your VM public IP.
 3. Username: `ubuntu`.
-4. Advanced SSH settings → check **Use private key** → select your Oracle `.key` / `.pem`.
+4. Advanced SSH settings → check **Use private key** → select your Oracle `.key` / `.pem` (or `.ppk`).
 5. Click **OK** and accept the host key if prompted.
 
 After login, the left pane shows **SFTP** for drag-and-drop uploads.
 
-## 2. First-time server prep (run in SSH)
+If you see `Server refused our key`: use username `ubuntu`, the private key for **this** instance, and convert `.pem` → `.ppk` with **Tools → MobaKeyGen** if needed.
+
+## 2. First-time server prep (E2 Micro — do this once)
+
+Swap is required on E2 micro (prevents OOM kills). `deploy.sh` installs Docker, but **not** swap.
 
 ```bash
 sudo apt update
 sudo apt upgrade -y
-sudo apt install -y git curl ca-certificates
+sudo apt install -y git curl ca-certificates unzip
 
-# Swap is required on E2 micro (prevents OOM kills).
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
@@ -38,27 +64,9 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 free -h   # confirm Swap ~2G
 ```
 
-## 3. Install Docker
-
-```bash
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu
-```
-
-**Disconnect SSH and reconnect** (MobaXterm: close session, open again) so Docker group applies.
-
-```bash
-docker --version
-docker compose version
-```
-
-## 4. Put the bot code on the VM
+## 3. Put the bot code on the VM
 
 ### Option A — Git (recommended)
-
-On your PC: push this repo to GitHub (private is fine).
-
-On the VM:
 
 ```bash
 cd ~
@@ -74,29 +82,49 @@ cd Z-Discord-Bot
 
 ```bash
 cd ~
-sudo apt install -y unzip
 unzip Z-Discord-Bot.zip
 cd Z-Discord-Bot
 ```
 
 Make sure these files exist on the server:
 
-- `main.py`, `Dockerfile`, `docker-compose.yml`, `application.yml`, `requirements.txt`
+- `main.py`, `Dockerfile`, `docker-compose.yml`, `application.yml`, `deploy.sh`, `requirements.txt`
 - `cogs/`, `helpers/`, `database/`, `services/`, `config.py`
 
-## 5. Download Lavalink
+## 4. One-command deploy (recommended)
 
 ```bash
 cd ~/Z-Discord-Bot
-curl -fsSL -o Lavalink.jar \
-  https://github.com/lavalink-devs/Lavalink/releases/latest/download/Lavalink.jar
-ls -lh Lavalink.jar
+chmod +x deploy.sh
+./deploy.sh
 ```
 
-## 6. Create `.env` (token stays on the server)
+`deploy.sh` will:
+
+1. Install Docker if missing
+2. Download `Lavalink.jar` if missing
+3. Create `data/` and `.env` from `.env.example` if needed
+4. Append `YOUTUBE_OAUTH_ENABLED=true` for this server deployment
+5. Run `docker compose up -d --build`
+
+First build can take several minutes on E2 micro.
+
+### If Docker says permission denied
+
+Docker was just installed; group membership needs a new login:
+
+1. Close the MobaXterm SSH session completely.
+2. Reconnect.
+3. Run again:
 
 ```bash
-cp .env.example .env
+cd ~/Z-Discord-Bot
+./deploy.sh
+```
+
+## 5. Set Discord token (and recreate bot)
+
+```bash
 nano .env
 ```
 
@@ -104,30 +132,60 @@ Set at least:
 
 ```env
 DISCORD_TOKEN=your_real_token_here
+```
+
+Optional (already sensible defaults):
+
+```env
 LAVALINK_PASSWORD=youshallnotpass
 OWNER_ID=118882030116274176
 DEFAULT_MUSIC_VOLUME=50
-MAX_MUSIC_VOLUME=50
+MAX_MUSIC_VOLUME=75
 ```
 
 - Do **not** set `LAVALINK_HOST=127.0.0.1` for Docker — compose overrides it to `lavalink`.
 - Save in nano: `Ctrl+O`, Enter, then `Ctrl+X`.
 
 ```bash
-mkdir -p data
 chmod 700 .env
+# restart does NOT reload .env — recreate the container
+docker compose up -d --force-recreate bot
 ```
 
-## 7. Start the bot
+## 6. First deploy: authorize YouTube once
+
+Cloud-provider IPs are commonly challenged by YouTube (`Sign in to confirm you're not a bot`). `deploy.sh` enables OAuth; you still authorize a burner Google account once.
 
 ```bash
-cd ~/Z-Discord-Bot
-docker compose up -d --build
+docker compose logs -f lavalink
 ```
 
-First build can take several minutes on E2 micro.
+1. Open the device-login URL from the logs.
+2. Sign in with a **burner** Google account (not your primary).
+3. Enter the short device code (e.g. `XXX-XXX-XXXX`).
+4. Copy the **long** refresh token from the logs (often starts with `1//`).
+5. `Ctrl+C` to stop following logs (containers keep running).
 
-Check status:
+Put the refresh token in `.env`:
+
+```bash
+nano .env
+```
+
+```env
+YOUTUBE_OAUTH_ENABLED=true
+YOUTUBE_OAUTH_REFRESH_TOKEN=1//your_long_refresh_token
+```
+
+Apply it:
+
+```bash
+docker compose up -d --force-recreate lavalink
+```
+
+Future deploys read the saved token automatically; you do **not** need to edit `application.yml`. Keep `.env` private and never commit the refresh token.
+
+## 7. Verify
 
 ```bash
 docker compose ps
@@ -136,72 +194,50 @@ docker compose logs -f
 
 Healthy signs:
 
-- Lavalink log shows node listening / plugin loaded.
-- Bot log shows: `Bot logged in as ...` and `Lavalink node connected`.
+- Lavalink: node listening / plugin loaded / OAuth ready (if configured).
+- Bot: `Bot logged in as ...` and `Lavalink node connected`.
 
-Detach from logs: `Ctrl+C` (containers keep running).
-
-### First deploy: authorize YouTube once
-
-Docker enables YouTube OAuth automatically because cloud-provider IP addresses
-are commonly challenged. Follow the device-login URL and code shown by:
-
-```bash
-docker compose logs -f lavalink
-```
-
-Use a burner Google account, not your primary account. After authorization,
-copy the refresh token printed by Lavalink into the server's `.env`:
-
-```env
-YOUTUBE_OAUTH_REFRESH_TOKEN=the_printed_refresh_token
-```
-
-Recreate Lavalink so Docker loads the new environment variable:
-
-```bash
-docker compose up -d --force-recreate lavalink
-```
-
-Future deploys read the saved token automatically; you do not need to edit
-`application.yml`. Keep `.env` private and never commit the refresh token.
-
-## 8. Verify in Discord
+In Discord:
 
 1. Invite the bot if needed (Connect + Speak + Send Messages).
 2. Join a voice channel.
 3. Run `.p never gonna give you up` (or any song).
 4. Confirm audio + control panel.
 
-## Daily commands (from `~/Z-Discord-Bot`)
+## Handy commands (from `~/Z-Discord-Bot`)
+
+`docker compose restart bot` does **not** reload `.env`. After editing `.env`, recreate:
+
+```bash
+docker compose up -d --force-recreate bot
+# or for Lavalink / YouTube OAuth token:
+docker compose up -d --force-recreate lavalink
+```
 
 | Task | Command |
 |------|---------|
-| Logs | `docker compose logs -f` |
-| Restart bot | `docker compose restart bot` |
-| Restart all | `docker compose restart` |
+| Full redeploy / update checks | `./deploy.sh` |
+| Update code (git) | `git pull && ./deploy.sh` |
+| Reload `.env` (bot) | `docker compose up -d --force-recreate bot` |
+| Reload `.env` (Lavalink / OAuth) | `docker compose up -d --force-recreate lavalink` |
+| Status | `docker compose ps` |
+| All logs | `docker compose logs -f` |
+| Bot logs | `docker compose logs -f bot` |
+| Lavalink logs | `docker compose logs -f lavalink` |
+| Restart bot (same env) | `docker compose restart bot` |
 | Stop | `docker compose down` |
-| Update from git | `git pull && docker compose up -d --build` |
-| Memory check | `free -h` and `docker stats` |
+| Start again | `docker compose up -d` |
+| Memory / CPU | `docker stats` and `free -h` |
 
-## If it crashes / gets killed (OOM)
+**Quick rule of thumb**
 
-E2 micro is small. If `docker compose logs` stops or `dmesg | grep -i kill` shows OOM:
-
-```bash
-# Confirm swap is on
-free -h
-
-# Restart with low memory settings (already in docker-compose.yml)
-docker compose down
-docker compose up -d --build
-```
-
-If it still dies under load, options are:
-
-1. Keep music sessions short / one guild at a time.
-2. Move to an **Ampere A1** Always Free shape when available (much more RAM).
-3. Run Lavalink on a second free host and point `LAVALINK_HOST` at it (advanced).
+| You changed… | Use |
+|--------------|-----|
+| `.env` bot vars (e.g. `DISCORD_TOKEN`) | `docker compose up -d --force-recreate bot` |
+| `.env` YouTube OAuth token | `docker compose up -d --force-recreate lavalink` |
+| Python code | `git pull && ./deploy.sh` or `docker compose up -d --build bot` |
+| `application.yml` | `docker compose up -d --force-recreate lavalink` |
+| Everything / first setup | `./deploy.sh` |
 
 ## Updating code with MobaXterm (no git)
 
@@ -211,23 +247,41 @@ If it still dies under load, options are:
 
 ```bash
 cd ~/Z-Discord-Bot
-docker compose up -d --build
+./deploy.sh
 ```
+
+## If it crashes / gets killed (OOM)
+
+E2 micro is small. If logs stop or `dmesg | grep -i kill` shows OOM:
+
+```bash
+free -h
+docker compose down
+./deploy.sh
+```
+
+If it still dies under load:
+
+1. Keep music sessions short / one guild at a time.
+2. Move to an **Ampere A1** Always Free shape when available (much more RAM) — see [DEPLOY.md](DEPLOY.md).
+3. Run Lavalink on a second free host (advanced).
 
 ## Security checklist
 
-- Never commit `.env` or paste your token in Discord/chat.
+- Never commit `.env` or paste Discord / YouTube tokens in Discord/chat.
 - Keep SSH key private.
 - Prefer SSH from your IP only.
 - Do not open port `433` publicly.
-- Regenerate Discord token if it was ever exposed.
+- Regenerate Discord token (and re-do YouTube OAuth) if either was ever exposed.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
-| Permission denied on Docker | Log out/in after `usermod -aG docker` |
+| Permission denied on Docker | Log out/in after `usermod -aG docker`, then `./deploy.sh` |
 | Bot can't reach Lavalink | `.env` must not force `LAVALINK_HOST=127.0.0.1` under Docker |
-| YouTube cipher errors | Update youtube-plugin in `application.yml`, delete old jars in the plugins volume, restart |
-| `DISCORD_TOKEN` missing | Edit `.env`, then `docker compose restart bot` |
+| YouTube “requires login” / “not a bot” | Complete OAuth once; set `YOUTUBE_OAUTH_REFRESH_TOKEN` in `.env`; recreate Lavalink |
+| Device code vs refresh token | Short `XXX-XXX-XXXX` = device code; long `1//...` = refresh token for `.env` |
+| `.env` change ignored | Use `--force-recreate`, not `restart` |
+| `DISCORD_TOKEN` missing | Edit `.env`, then `docker compose up -d --force-recreate bot` |
 | Build stuck | Wait; E2 is slow. Check `docker compose logs -f` |

@@ -215,9 +215,7 @@ class Music(commands.Cog):
         ):
             await player.home.send(
                 "❌ **YouTube blocked this server IP.**\n"
-                "Ensure `TV` is in `application.yml` clients, OAuth is enabled, and "
-                "`YOUTUBE_OAUTH_REFRESH_TOKEN` is set in `.env`, then:\n"
-                "`docker compose up -d --force-recreate lavalink`"
+                "Ensure OAuth is enabled."
             )
         else:
             await player.home.send(f"❌ **Playback failed:** `{short}`")

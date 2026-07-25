@@ -21,8 +21,9 @@ class Settings:
     lavalink_password: str
     command_prefix: str = "."
     owner_id: int = 118882030116274176
-    default_music_volume: int = 50
+    default_music_volume: int = 25
     max_music_volume: int = 75
+    currency_name: str = "coins"
 
 
 def _require_env(name: str) -> str:
@@ -63,7 +64,8 @@ def load_settings() -> Settings:
     database_path = Path(os.getenv("DATABASE_PATH", "data/zibot.db"))
     database_path.parent.mkdir(parents=True, exist_ok=True)
 
-    max_music_volume = max(0, min(100, int(os.getenv("MAX_MUSIC_VOLUME", "50"))))
+    max_music_volume = max(0, min(100, int(os.getenv("MAX_MUSIC_VOLUME", "75"))))
+    currency_name = os.getenv("CURRENCY_NAME", "coins").strip() or "coins"
 
     return Settings(
         discord_token=_resolve_discord_token(bot_env),
@@ -76,9 +78,10 @@ def load_settings() -> Settings:
         owner_id=int(os.getenv("OWNER_ID", "118882030116274176")),
         default_music_volume=max(
             0,
-            min(max_music_volume, int(os.getenv("DEFAULT_MUSIC_VOLUME", "50"))),
+            min(max_music_volume, int(os.getenv("DEFAULT_MUSIC_VOLUME", "25"))),
         ),
         max_music_volume=max_music_volume,
+        currency_name=currency_name,
     )
 
 

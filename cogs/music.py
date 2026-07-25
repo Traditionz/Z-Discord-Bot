@@ -150,7 +150,7 @@ class Music(commands.Cog):
             await self._delete_controller(player)
             return
 
-        await player.play_next(volume=wavelink_volume(settings.default_music_volume))
+        await player.play_next()
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, payload: wavelink.TrackEndEventPayload) -> None:
@@ -165,8 +165,15 @@ class Music(commands.Cog):
             await self._delete_controller(player)
             return
 
+        if player.queue.is_empty and not player.playing:
+            await self._delete_controller(player)
+            return
+
         if payload.reason not in ("finished", "loadFailed"):
-            await self._ensure_controller(player)
+            if not player.queue.is_empty:
+                await self._ensure_playback(player)
+            else:
+                await self._delete_controller(player)
             return
 
         await self._ensure_playback(player)
@@ -282,6 +289,16 @@ class Music(commands.Cog):
         await self._ensure_controller(player)
         await self._ensure_playback(player)
 
+    async def _after_skip(self, player: MusicPlayer, next_track: wavelink.Playable | None) -> None:
+        """Refresh or remove the controller after a skip."""
+        if next_track is not None:
+            await self._ensure_controller(player)
+        elif player.queue.is_empty:
+            # Last track: wavelink may still report current until TrackEndEvent arrives.
+            await self._delete_controller(player)
+        else:
+            await self._ensure_controller(player)
+
     @commands.command(name="skip", aliases=["s", "next", "skipto"])
     @commands.guild_only()
     async def skip(self, ctx: commands.Context, position: int | None = None) -> None:
@@ -296,24 +313,19 @@ class Music(commands.Cog):
             return
 
         if position is None:
-            next_track = await player.skip_and_advance(
-                volume=wavelink_volume(settings.default_music_volume)
-            )
+            next_track = await player.skip_current()
             await ctx.message.add_reaction("⏭️")
-            if next_track is None and (not player.playing or not player.current):
-                await self._delete_controller(player)
-            else:
-                await self._ensure_controller(player)
+            await self._after_skip(player, next_track)
             return
 
         try:
-            await player.skip_to(position)
+            next_track = await player.skip_to(position)
         except ValueError as exc:
             await ctx.send(f"⚠️ {exc}")
             return
 
         await ctx.send(f"⏭️ Skipped to track **#{position}** in the queue.")
-        await self._ensure_controller(player)
+        await self._after_skip(player, next_track)
 
     @commands.command(name="clear", aliases=["clearqueue", "cq"])
     @commands.guild_only()

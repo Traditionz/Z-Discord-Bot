@@ -24,21 +24,20 @@ def format_duration(ms: int | None) -> str:
 
 
 def user_volume(player_volume: int) -> int:
-    """Return Lavalink volume as a user-facing percentage.
+    """Return the player's Lavalink volume for display (0-1000 scale, normally 0-100).
 
-    Lavalink uses 100 as normal (100%) volume. Values above 100 amplify the
-    signal and can clip, even though its API permits values up to 1000.
+    Does not clamp down to max — display the real value so a stuck 100 is visible.
     """
-    return max(0, min(settings.max_music_volume, player_volume))
+    return max(0, int(player_volume))
 
 
 def clamp_volume_percent(percent: int) -> int:
     """Clamp a user-facing volume percentage to the configured maximum."""
-    return max(0, min(settings.max_music_volume, percent))
+    return max(0, min(settings.max_music_volume, int(percent)))
 
 
 def wavelink_volume(percent: int) -> int:
-    """Convert user percentage to Lavalink volume without amplification."""
+    """Convert user percentage to Lavalink volume (100 = Discord-normal loudness)."""
     return clamp_volume_percent(percent)
 
 
@@ -92,7 +91,7 @@ async def get_music_player(ctx: commands.Context) -> MusicPlayer | None:
         try:
             player = await ctx.author.voice.channel.connect(cls=MusicPlayer)
             await player.reset_audio_filters()
-            await player.set_volume(wavelink_volume(settings.default_music_volume))
+            await player.apply_default_volume()
         except discord.ClientException:
             await ctx.send("❌ I couldn't join your voice channel.")
             return None

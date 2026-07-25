@@ -35,7 +35,7 @@ class Pokemon(commands.Cog):
     @commands.command(name="poke-guess")
     @commands.guild_only()
     async def pokemon_guessing_game(self, ctx: commands.Context) -> None:
-        """Guess the Pokemon image to earn coins."""
+        """Guess the Pokemon image to earn currency."""
         reward = 50
 
         if not self.pokemon_names:
@@ -45,9 +45,10 @@ class Pokemon(commands.Cog):
         selected = random.choice(self.pokemon_names)
         pokemon_name = selected["name"]
         pokemon_url = selected["url"]
+        prize = self.bot.currency.format_amount(reward)
 
         prompt = EmbedBuilder(
-            title=f"Guess the Pokemon name for {reward} coins!",
+            title=f"Guess the Pokemon name for {prize}!",
             color=Colors.INFO,
         ).build()
 

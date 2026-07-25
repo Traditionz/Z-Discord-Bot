@@ -40,3 +40,17 @@ class CurrencyRepository:
             )
             row = conn.execute("SELECT balance FROM Bank WHERE id = ?", (user_id,)).fetchone()
         return float(row["balance"])
+
+    def get_top_balances(self, limit: int) -> list[tuple[str, float]]:
+        """Return up to ``limit`` users ordered by balance (highest first)."""
+        with self.database.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, balance
+                FROM Bank
+                ORDER BY balance DESC, id ASC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [(str(row["id"]), float(row["balance"])) for row in rows]

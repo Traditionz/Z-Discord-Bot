@@ -1,4 +1,4 @@
-"""Business logic for awarding and querying coins."""
+"""Business logic for awarding and querying user balances."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import random
 
 import discord
 
+from config import settings
 from database.currency_repository import CurrencyRepository
 from helpers.embeds import EmbedBuilder
 
@@ -13,8 +14,23 @@ from helpers.embeds import EmbedBuilder
 class CurrencyService:
     """Coordinates currency operations and user-facing embeds."""
 
+    _MEDALS = ("🥇", "🥈", "🥉")
+
     def __init__(self, repository: CurrencyRepository) -> None:
         self.repository = repository
+
+    @property
+    def currency_name(self) -> str:
+        return settings.currency_name
+
+    def format_amount(self, amount: float | int) -> str:
+        return f"{amount:g} {self.currency_name}"
+
+    @classmethod
+    def _rank_label(cls, rank: int) -> str:
+        if 1 <= rank <= len(cls._MEDALS):
+            return cls._MEDALS[rank - 1]
+        return f"`#{rank}`"
 
     @staticmethod
     def _user_id(user: discord.abc.User | str | int) -> str:
@@ -39,7 +55,7 @@ class CurrencyService:
 
         return (
             EmbedBuilder(title=heading, color=discord.Color.gold())
-            .add_field(name="Balance", value=f"{balance:g} coins", inline=False)
+            .add_field(name="Balance", value=self.format_amount(balance), inline=False)
             .build()
         )
 
@@ -60,8 +76,10 @@ class CurrencyService:
         new_balance = self.repository.adjust_balance(self._user_id(user), awarded)
         return (
             EmbedBuilder(color=discord.Color.green())
-            .set_description(f"{user.mention} has been awarded **{awarded}** coins!")
-            .add_field(name="New balance", value=f"{new_balance:g} coins")
+            .set_description(
+                f"{user.mention} has been awarded **{self.format_amount(awarded)}**!"
+            )
+            .add_field(name="New balance", value=self.format_amount(new_balance))
             .build()
         )
 
@@ -70,7 +88,35 @@ class CurrencyService:
         new_balance = self.repository.adjust_balance(user_key, amount)
         return (
             EmbedBuilder(title="Admin balance adjustment", color=discord.Color.orange())
-            .set_description(f"Adjusted `{user_key}` by **{amount:g}** coins.")
-            .add_field(name="New balance", value=f"{new_balance:g} coins")
+            .set_description(f"Adjusted `{user_key}` by **{self.format_amount(amount)}**.")
+            .add_field(name="New balance", value=self.format_amount(new_balance))
             .build()
         )
+
+    def build_leaderboard_embed(self, limit: int) -> discord.Embed:
+        """Build a top-balances embed for up to ``limit`` users (1-10)."""
+        clamped = max(1, min(10, limit))
+        entries = self.repository.get_top_balances(clamped)
+        shown = len(entries)
+        label = self.currency_name.title()
+
+        builder = EmbedBuilder(
+            title=f"🏆 {label} Leaderboard",
+            color=discord.Color.gold(),
+        )
+
+        if not entries:
+            return builder.set_description(f"No one has earned {self.currency_name} yet.").build()
+
+        lines = [
+            f"{self._rank_label(index)} <@{user_id}> — **{self.format_amount(balance)}**"
+            for index, (user_id, balance) in enumerate(entries, start=1)
+        ]
+        builder.set_description("\n".join(lines))
+
+        if shown < clamped:
+            builder.set_footer(f"Showing all {shown} player{'s' if shown != 1 else ''}")
+        else:
+            builder.set_footer(f"Top {shown}")
+
+        return builder.build()

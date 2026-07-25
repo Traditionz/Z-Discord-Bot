@@ -23,8 +23,19 @@ class Currency(commands.Cog):
     @commands.command(name="balance")
     @commands.guild_only()
     async def balance(self, ctx: commands.Context) -> None:
-        """Show how many coins your account holds."""
+        """Show how much currency your account holds."""
         embed = self.bot.currency.build_balance_embed(ctx.author)
+        await ctx.send(embed=embed)
+
+    @commands.command(name="leaderboard", aliases=["lb", "top"])
+    @commands.guild_only()
+    async def leaderboard(self, ctx: commands.Context, limit: int = 10) -> None:
+        """Show the top balances (1-10)."""
+        if limit < 1 or limit > 10:
+            await ctx.send("⚠️ Limit must be between **1** and **10**.")
+            return
+
+        embed = self.bot.currency.build_leaderboard_embed(limit)
         await ctx.send(embed=embed)
 
 

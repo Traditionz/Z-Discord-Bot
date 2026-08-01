@@ -187,6 +187,145 @@ docker compose up -d --force-recreate lavalink
 
 Future deploys read the saved token automatically; you do **not** need to edit `application.yml`. Keep `.env` private and never commit the refresh token.
 
+### Refresh / replace the YouTube OAuth token later
+
+Use this when playback starts failing with login / “not a bot” errors, or after the refresh token stops working.
+
+While refreshing, also update **youtube-plugin** if a newer release exists:
+https://github.com/lavalink-devs/youtube-source/releases
+
+Run these **in order** from `~/Z-Discord-Bot`:
+
+**0. (Recommended) Update youtube-plugin version**
+
+On your PC (or via SFTP / `git pull` on the server), edit `application.yml` and set the latest plugin version:
+
+```yaml
+lavalink:
+  plugins:
+    - dependency: "dev.lavalink.youtube:youtube-plugin:1.18.2"
+      snapshot: false
+```
+
+Replace `1.18.2` with whatever the latest release tag is. Then make sure that file is on the server (`git pull` or SFTP upload).
+
+**1. Clear the old token and keep OAuth enabled**
+
+```bash
+cd ~/Z-Discord-Bot
+nano .env
+```
+
+Set (or update) these lines:
+
+```env
+YOUTUBE_OAUTH_ENABLED=true
+YOUTUBE_OAUTH_REFRESH_TOKEN=
+```
+
+Leave `YOUTUBE_OAUTH_REFRESH_TOKEN` empty so Lavalink starts a new device-login flow. Save: `Ctrl+O`, Enter, `Ctrl+X`.
+
+**2. Remove the cached old plugin jar, then recreate Lavalink**
+
+Lavalink keeps downloaded plugins in a Docker volume. Clear it so the new version is downloaded:
+
+```bash
+docker compose stop lavalink
+docker volume ls | grep -i plugins
+```
+
+Find the plugins volume name (often something like `z-discord-bot_lavalink-plugins`), then:
+
+```bash
+docker volume rm z-discord-bot_lavalink-plugins
+```
+
+If the name differs, use the name from `docker volume ls`. If Docker says the volume is in use:
+
+```bash
+docker compose down
+docker volume rm z-discord-bot_lavalink-plugins
+docker compose up -d --force-recreate
+```
+
+Otherwise:
+
+```bash
+docker compose up -d --force-recreate lavalink
+```
+
+**3. Watch for the new device code (and confirm the new plugin version)**
+
+```bash
+docker compose logs -f lavalink
+```
+
+Confirm logs mention the new plugin (e.g. `youtube-plugin-1.18.2`). Then look for a Google device-login URL and a short code like `XXX-XXX-XXXX`.
+
+**4. Authorize in your browser**
+
+1. Open the URL from the logs.
+2. Sign in with a **burner** Google account.
+3. Enter the short device code.
+4. Back in the logs, copy the **long** refresh token (usually starts with `1//`).
+5. Stop following logs: `Ctrl+C` (containers keep running).
+
+**5. Save the new token in `.env`**
+
+```bash
+nano .env
+```
+
+```env
+YOUTUBE_OAUTH_ENABLED=true
+YOUTUBE_OAUTH_REFRESH_TOKEN=1//paste_the_long_token_here
+```
+
+Save: `Ctrl+O`, Enter, `Ctrl+X`.
+
+**6. Recreate Lavalink again so it uses the new token**
+
+```bash
+docker compose up -d --force-recreate lavalink
+docker compose logs -f lavalink
+```
+
+Confirm OAuth starts without asking for a new device code. Then test a song in Discord.
+
+**Quick checklist (same order)**
+
+```bash
+cd ~/Z-Discord-Bot
+# edit application.yml plugin version to latest, then git pull / SFTP if needed
+nano .env                                          # clear YOUTUBE_OAUTH_REFRESH_TOKEN=
+docker compose stop lavalink
+docker volume rm z-discord-bot_lavalink-plugins    # use exact name from: docker volume ls
+docker compose up -d --force-recreate lavalink
+docker compose logs -f lavalink                    # confirm new plugin + authorize code
+# Ctrl+C
+nano .env                                          # paste YOUTUBE_OAUTH_REFRESH_TOKEN=1//...
+docker compose up -d --force-recreate lavalink
+docker compose logs -f lavalink                    # verify OAuth OK
+```
+
+Do **not** put the short device code (`XXX-XXX-XXXX`) in `.env` — only the long `1//...` refresh token.
+
+### Update youtube-plugin only (keep existing refresh token)
+
+If OAuth still works and you only need the newer plugin:
+
+```bash
+cd ~/Z-Discord-Bot
+# 1) Set latest version in application.yml (git pull / SFTP)
+# 2) Clear cached plugin + recreate
+docker compose stop lavalink
+docker volume rm z-discord-bot_lavalink-plugins    # use exact name from: docker volume ls
+docker compose up -d --force-recreate lavalink
+docker compose logs -f lavalink                    # confirm youtube-plugin-X.Y.Z loaded
+```
+
+Leave `YOUTUBE_OAUTH_REFRESH_TOKEN` unchanged.
+
 ## 7. Verify
 
 ```bash
@@ -284,7 +423,7 @@ If it still dies under load:
 | Bot can't reach Lavalink | `.env` must not force `LAVALINK_HOST=127.0.0.1` under Docker |
 | YouTube “requires login” / “not a bot” | Confirm `TV` is in clients list; complete OAuth; set `YOUTUBE_OAUTH_REFRESH_TOKEN`; recreate Lavalink |
 | OAuth set but still fails | OAuth only applies via `TV` client — older configs without `TV` ignore the refresh token |
-| YouTube “Must find sig function” | `remoteCipher` in `application.yml` (public yt-cipher); recreate Lavalink |
+| YouTube “Must find sig function” / AAC decode errors | Update `youtube-plugin` version in `application.yml`, delete plugins volume, recreate Lavalink; keep `remoteCipher` |
 | Bot can't connect to Lavalink on startup | Normal race on E2 — Lavalink boots slowly; bot retries automatically |
 | Device code vs refresh token | Short `XXX-XXX-XXXX` = device code; long `1//...` = refresh token for `.env` |
 | `.env` change ignored | Use `--force-recreate`, not `restart` |

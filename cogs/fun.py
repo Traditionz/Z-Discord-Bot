@@ -1,9 +1,14 @@
+from __future__ import annotations
+
 import random
+from pathlib import Path
 
 import discord
 from discord.ext import commands
 
-from helpers.embeds import Colors, EmbedBuilder
+from helpers.embeds import Colors, EmbedBuilder, clip
+
+KILL_GIF = Path("images/kill.gif")
 
 
 class Fun(commands.Cog):
@@ -34,6 +39,7 @@ class Fun(commands.Cog):
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
+        self._kill_gif = KILL_GIF if KILL_GIF.is_file() else None
 
     @commands.command(name="predict")
     @commands.guild_only()
@@ -42,7 +48,7 @@ class Fun(commands.Cog):
         answer = random.choice(self.MAGIC_8_BALL)
         embed = (
             EmbedBuilder(title="Crystal Ball", color=Colors.DEFAULT)
-            .add_field(name="Question", value=question, inline=False)
+            .add_field(name="Question", value=clip(question, 1024) or "…", inline=False)
             .add_field(name="Answer", value=answer, inline=False)
             .build()
         )
@@ -52,14 +58,16 @@ class Fun(commands.Cog):
     @commands.guild_only()
     async def end(self, ctx: commands.Context, *, user: discord.User) -> None:
         """Playful 'end' command with a GIF."""
-        embed = (
-            EmbedBuilder(color=Colors.ERROR)
-            .set_description(f"{ctx.author.mention} has annihilated {user.mention}")
-            .set_image("attachment://kill.gif")
-            .build()
+        builder = EmbedBuilder(color=Colors.ERROR).set_description(
+            f"{ctx.author.mention} has annihilated {user.mention}"
         )
-        file = discord.File("images/kill.gif", filename="kill.gif")
-        await ctx.send(file=file, embed=embed)
+        if self._kill_gif is not None:
+            builder.set_image("attachment://kill.gif")
+            file = discord.File(self._kill_gif, filename="kill.gif")
+            await ctx.send(file=file, embed=builder.build())
+            return
+
+        await ctx.send(embed=builder.build())
 
 
 async def setup(bot: commands.Bot) -> None:

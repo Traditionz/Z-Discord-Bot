@@ -138,7 +138,8 @@ Optional (already sensible defaults):
 
 ```env
 LAVALINK_PASSWORD=youshallnotpass
-OWNER_ID=118882030116274176
+# Optional. Uncomment to override the Discord application owner.
+# OWNER_ID=
 DEFAULT_MUSIC_VOLUME=25
 MAX_MUSIC_VOLUME=75
 ```

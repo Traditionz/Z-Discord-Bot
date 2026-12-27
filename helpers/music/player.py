@@ -18,7 +18,7 @@ class MusicPlayer(wavelink.Player):
         nodes: list[wavelink.Node] | None = None,
     ):
         super().__init__(client, channel, nodes=nodes)
-        self.home: discord.TextChannel | None = None
+        self.home: discord.abc.Messageable | None = None
         self.controller_message: discord.Message | None = None
         self.autoplay = wavelink.AutoPlayMode.disabled
         # Wavelink defaults every new player to 100; override before first play.
@@ -80,7 +80,11 @@ class MusicPlayer(wavelink.Player):
         return await self.skip_and_advance()
 
     async def skip_and_advance(self, *, volume: int | None = None) -> wavelink.Playable | None:
-        """Skip the current track and play the next queued track."""
+        """Skip the current track and play the next queued track.
+
+        ``on_wavelink_track_end`` must *not* auto-advance on ``stopped`` /
+        ``replaced``, or this races and can drop the next track.
+        """
         await self.skip(force=True)
         if self.queue.is_empty:
             return None

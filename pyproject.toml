@@ -1,0 +1,42 @@
+[project]
+name = "z-discord-bot"
+version = "0.0.0"
+description = "Discord bot built with discord.py, Lavalink, and Wavelink."
+readme = "README.md"
+requires-python = ">=3.10"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = [".", "cogs", "database", "helpers", "services", "tests"]
+extend-exclude = [".venv", "venv", "data", "plugins", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
+ignore = [
+    "E501",   # line length handled by the formatter
+    "RUF012", # ClassVar annotations on cog class attrs
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "ASYNC240"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+pretty = true
+exclude = ["tests/", "venv/", ".venv/"]

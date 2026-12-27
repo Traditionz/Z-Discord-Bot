@@ -16,6 +16,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def pause_control_state(paused: bool) -> tuple[str, str]:
+    """Emoji and label for the pause/resume button."""
+    if paused:
+        return "▶️", "Resume"
+    return "⏸️", "Pause"
+
+
 class MusicControlView(discord.ui.View):
     """Persistent-style control panel with emoji buttons."""
 
@@ -23,8 +30,13 @@ class MusicControlView(discord.ui.View):
         super().__init__(timeout=None)
         self.player = player
         self.cog = cog
-        # Rebuilds must mirror live player state (emoji does not carry across messages).
-        self.pause_button.emoji = "▶️" if player.paused else "⏸️"
+        # Rebuilds must mirror live player state (emoji/label do not carry across messages).
+        self._sync_pause_control()
+
+    def _sync_pause_control(self) -> None:
+        emoji, label = pause_control_state(self.player.paused)
+        self.pause_button.emoji = emoji
+        self.pause_button.label = label
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         user = interaction.user
@@ -84,7 +96,7 @@ class MusicControlView(discord.ui.View):
             await self._fail(interaction, "🎵 Nothing is playing.")
             return
         await self.player.pause(not self.player.paused)
-        button.emoji = "▶️" if self.player.paused else "⏸️"
+        self._sync_pause_control()
         await interaction.response.defer()
         await self._refresh_controller(interaction)
 

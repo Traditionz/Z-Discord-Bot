@@ -40,25 +40,30 @@ def build_now_playing_embed(player: wavelink.Player) -> discord.Embed:
     position = int(player.position or 0)
     status = "⏸️ Paused" if player.paused else "▶️ Playing"
     progress = format_progress_bar(position, length)
-    duration_value = format_duration(length)
+    description = f"{track_display(track)}\n*{track.author or 'Unknown artist'}*"
     if progress:
-        duration_value = f"{progress}\n`{format_duration(position)} / {duration_value}`"
+        description += f"\n\n{progress}  `{format_duration(position)} / {format_duration(length)}`"
 
     builder = (
         EmbedBuilder(
             title=CONTROLLER_EMBED_TITLE,
-            description=(f"{track_display(track)}\n`{track.author or 'Unknown artist'}`"),
+            description=description,
             color=Colors.DEFAULT,
         )
         .add_field("Status", status)
-        .add_field("Duration", duration_value)
         .add_field("Volume", f"{user_volume(player.volume)}%")
         .add_field("Loop", loop_mode_label(player.queue.mode))
         .add_field("Requested by", track_requester(track))
         .add_field("Queue", f"{len(player.queue)} remaining")
-        .set_footer("Use .time for remaining playback • Music controller")
-        .set_timestamp(datetime.now(timezone.utc))
     )
+    # Third field on the last row: Duration for live/streams, spacer once pos/total is in description.
+    if progress:
+        builder.add_field("\u200b", "\u200b")
+    else:
+        builder.add_field("Duration", format_duration(length) if length > 0 else "Live")
+
+    builder.set_footer("Use .time for remaining playback • Music controller")
+    builder.set_timestamp(datetime.now(timezone.utc))
 
     if track.artwork:
         builder.set_thumbnail(track.artwork)

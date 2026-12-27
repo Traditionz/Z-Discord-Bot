@@ -10,6 +10,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+LOCAL_ENVIRONMENTS = frozenset({"local", "dev", "development"})
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -20,17 +22,18 @@ class Settings:
     lavalink_port: int
     lavalink_password: str
     command_prefix: str = "."
-    owner_id: int = 118882030116274176
+    owner_id: int | None = None
     default_music_volume: int = 25
     max_music_volume: int = 75
     currency_name: str = "coins"
 
 
-def _require_env(name: str) -> str:
-    value = os.getenv(name)
-    if not value:
-        raise RuntimeError(f"Missing required environment variable: {name}")
-    return value
+def _env_int(name: str, default: str) -> int:
+    raw = os.getenv(name, default).strip()
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer, got {raw!r}") from exc
 
 
 def _resolve_discord_token(bot_env: str) -> str:
@@ -42,7 +45,7 @@ def _resolve_discord_token(bot_env: str) -> str:
     prod_token = os.getenv("DISCORD_TOKEN", "").strip()
     dev_token = os.getenv("DISCORD_DEV_TOKEN", "").strip()
 
-    if bot_env in {"local", "dev", "development"}:
+    if bot_env in LOCAL_ENVIRONMENTS:
         token = dev_token or prod_token
         if not token:
             raise RuntimeError(
@@ -53,32 +56,40 @@ def _resolve_discord_token(bot_env: str) -> str:
 
     token = prod_token or dev_token
     if not token:
-        raise RuntimeError(
-            "Missing Discord token for production. Set DISCORD_TOKEN in .env"
-        )
+        raise RuntimeError("Missing Discord token for production. Set DISCORD_TOKEN in .env")
     return token
+
+
+def _resolve_owner_id() -> int | None:
+    """Optional override; when unset, discord.py uses the application owner."""
+    raw = os.getenv("OWNER_ID", "").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"OWNER_ID must be an integer, got {raw!r}") from exc
 
 
 def load_settings() -> Settings:
     bot_env = os.getenv("BOT_ENV", "local").strip().lower()
     database_path = Path(os.getenv("DATABASE_PATH", "data/zibot.db"))
-    database_path.parent.mkdir(parents=True, exist_ok=True)
 
-    max_music_volume = max(0, min(100, int(os.getenv("MAX_MUSIC_VOLUME", "75"))))
+    max_music_volume = max(0, min(100, _env_int("MAX_MUSIC_VOLUME", "75")))
     currency_name = os.getenv("CURRENCY_NAME", "coins").strip() or "coins"
 
     return Settings(
         discord_token=_resolve_discord_token(bot_env),
         bot_env=bot_env,
         database_path=database_path,
-        lavalink_host=os.getenv("LAVALINK_HOST", "127.0.0.1"),
-        lavalink_port=int(os.getenv("LAVALINK_PORT", "433")),
+        lavalink_host=os.getenv("LAVALINK_HOST", "127.0.0.1").strip() or "127.0.0.1",
+        lavalink_port=_env_int("LAVALINK_PORT", "433"),
         lavalink_password=os.getenv("LAVALINK_PASSWORD", "youshallnotpass"),
-        command_prefix=os.getenv("COMMAND_PREFIX", "."),
-        owner_id=int(os.getenv("OWNER_ID", "118882030116274176")),
+        command_prefix=os.getenv("COMMAND_PREFIX", ".") or ".",
+        owner_id=_resolve_owner_id(),
         default_music_volume=max(
             0,
-            min(max_music_volume, int(os.getenv("DEFAULT_MUSIC_VOLUME", "25"))),
+            min(max_music_volume, _env_int("DEFAULT_MUSIC_VOLUME", "25")),
         ),
         max_music_volume=max_music_volume,
         currency_name=currency_name,

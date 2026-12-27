@@ -1,11 +1,9 @@
-import logging
+from __future__ import annotations
 
 import discord
 from discord.ext import commands
 
 from helpers.embeds import Colors, EmbedBuilder
-
-logger = logging.getLogger(__name__)
 
 
 class Members(commands.Cog):
@@ -25,6 +23,7 @@ class Members(commands.Cog):
         embed = (
             EmbedBuilder(title=f"{member.display_name} joined", color=Colors.INFO)
             .set_description(f"<t:{int(member.joined_at.timestamp())}:F>")
+            .set_thumbnail(member.display_avatar.url)
             .build()
         )
         await ctx.send(embed=embed)
@@ -34,7 +33,7 @@ class Members(commands.Cog):
     async def say(self, ctx: commands.Context, *, text: str) -> None:
         """Make the bot repeat a message in an embed."""
         embed = EmbedBuilder(title="Zi bot says:", description=text, color=Colors.PROFILE).build()
-        await ctx.send(embed=embed)
+        await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(bot: commands.Bot) -> None:

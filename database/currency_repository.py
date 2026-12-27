@@ -24,21 +24,26 @@ class CurrencyRepository:
         return float(row["balance"])
 
     def create_user(self, user_id: str) -> None:
-        if self.user_exists(user_id):
-            return
-
         with self.database.connection() as conn:
-            conn.execute("INSERT INTO Bank (id, balance) VALUES (?, ?)", (user_id, 0))
+            conn.execute(
+                "INSERT OR IGNORE INTO Bank (id, balance) VALUES (?, ?)",
+                (user_id, 0),
+            )
 
     def adjust_balance(self, user_id: str, amount: float) -> float:
         """Add amount to balance and return the new balance."""
-        self.create_user(user_id)
         with self.database.connection() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO Bank (id, balance) VALUES (?, ?)",
+                (user_id, 0),
+            )
             conn.execute(
                 "UPDATE Bank SET balance = balance + ? WHERE id = ?",
                 (amount, user_id),
             )
             row = conn.execute("SELECT balance FROM Bank WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
+            raise LookupError(f"No account found for user {user_id}")
         return float(row["balance"])
 
     def get_top_balances(self, limit: int) -> list[tuple[str, float]]:

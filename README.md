@@ -2,11 +2,13 @@
 
 Discord bot built with **discord.py 2.7**, **Lavalink v4**, and **Wavelink 3.5**.
 
+Prefix: `.` (override with `COMMAND_PREFIX`). Use `.help` in Discord for the built-in command list.
+
 ## Requirements
 
-- Python 3.10+
+- Python **3.10+** (Docker image uses 3.12)
 - FFmpeg (for voice features)
-- Lavalink server (`Lavalink.jar` in project root or elsewhere)
+- Lavalink server (`Lavalink.jar` in the project root or elsewhere)
 - Discord bot token in `.env`
 
 ## Setup
@@ -17,8 +19,9 @@ Use a separate Discord **dev bot** so production on Oracle can stay online.
 
 1. Copy the environment template:
    ```bash
-   copy .env.example .env
+   cp .env.example .env
    ```
+   On Windows: `copy .env.example .env`
 
 2. Edit `.env` for local use:
    ```env
@@ -32,6 +35,7 @@ Use a separate Discord **dev bot** so production on Oracle can stay online.
 
    - `BOT_ENV=local` → bot uses `DISCORD_DEV_TOKEN`
    - Docker / Oracle sets `BOT_ENV=production` → bot uses `DISCORD_TOKEN`
+   - `OWNER_ID` is optional. When unset, owner commands use the Discord application owner.
 
 3. Install dependencies:
    ```bash
@@ -98,6 +102,34 @@ docker compose up -d --force-recreate bot
 | `application.yml` / Lavalink | `docker compose up -d --force-recreate lavalink` |
 | Everything / first setup | `./deploy.sh` |
 
+## Commands
+
+User-facing commands (hidden owner utilities are omitted). Prefix defaults to `.`.
+
+| Command | What it does |
+|---------|----------------|
+| `help` | Built-in command help |
+| `play <query>` / `p` | Queue a song or playlist (search or URL) |
+| `add` / `enqueue` | Add to the queue without interrupting playback |
+| `skip` / `s` / `skip 3` | Skip the current track, or jump to queue position N |
+| `pause` / `resume` / `toggle` | Pause or resume |
+| `stop` | Stop, clear the queue, and leave voice |
+| `queue` / `q` | Show the upcoming queue |
+| `nowplaying` / `np` | Refresh the music controller |
+| `volume <0-max>` / `vol` | Set player volume |
+| `fastforward` / `ff` | Seek forward |
+| `rewind` / `rw` | Seek backward |
+| `shuffle` | Shuffle remaining tracks |
+| `loop [off\|track\|queue]` | Cycle or set loop mode |
+| `time` / `t` | Elapsed / remaining time |
+| `balance` | Show your currency balance |
+| `leaderboard` / `lb` | Top balances |
+| `poke-guess` | Guess the Pokémon for currency |
+| `predict <question>` | Magic 8-ball |
+| `repeat <text>` | Repeat text |
+
+Music also has an interactive controller (pause, skip, volume, loop, queue) in the home text channel.
+
 ## Project layout
 
 ```
@@ -114,6 +146,19 @@ cogs/                     # Discord cog classes only
   pokemon.py
   simple_examples.py
   utils.py
+tests/                    # Unit tests (no Discord connection required)
+```
+
+`pokemon.json` was unused leftover data from an older local-image guess game and has been removed. The live `.poke-guess` command uses PokeAPI.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+pytest
+mypy cogs database helpers services config.py main.py
 ```
 
 ## Notes
@@ -121,6 +166,7 @@ cogs/                     # Discord cog classes only
 - Currency data is stored in SQLite via a lightweight repository. SQLAlchemy is intentionally not used because the schema is a single table.
 - Shared embeds should use `helpers.embeds.EmbedBuilder`.
 - Owner utility commands live in `cogs.utils`.
+- `davey` is pinned to **0.1.x** (compatible with discord.py 2.7.1). Do not jump to davey 0.2 until discord.py ships the matching DAVE transition API.
 
 ## YouTube playback troubleshooting
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 
 import discord
@@ -17,7 +19,7 @@ class SimpleExamples(commands.Cog):
     @commands.command(name="repeat", aliases=["copy", "mimic"])
     async def repeat(self, ctx: commands.Context, *, text: str) -> None:
         """Repeat the provided text."""
-        await ctx.send(text)
+        await ctx.send(text, allowed_mentions=discord.AllowedMentions.none())
 
     @commands.command(name="+", aliases=["plus"])
     @commands.guild_only()
@@ -44,15 +46,15 @@ class SimpleExamples(commands.Cog):
             .set_author(
                 name="MysterialPy",
                 url="https://gist.github.com/MysterialPy/public",
-                icon_url="http://i.imgur.com/ko5A30P.png",
+                icon_url="https://i.imgur.com/ko5A30P.png",
             )
-            .set_image("http://i.imgur.com/ko5A30P.png")
+            .set_image("https://i.imgur.com/ko5A30P.png")
             .add_field(
                 name="Embed Visualizer",
                 value="[Click Here!](https://leovoel.github.io/embed-visualizer/)",
             )
             .add_field(name="Command Invoker", value=ctx.author.mention)
-            .set_footer(text="Made in Python", icon_url="http://i.imgur.com/5BFecvA.png")
+            .set_footer(text="Made in Python", icon_url="https://i.imgur.com/5BFecvA.png")
             .build()
         )
         await ctx.send(content="**A simple embed built with `EmbedBuilder`.**", embed=embed)

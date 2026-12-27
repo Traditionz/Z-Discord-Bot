@@ -12,3 +12,10 @@ logs/
 *.md
 Lavalink.jar
 terminals/
+tests/
+.ruff_cache
+.pytest_cache
+.mypy_cache
+.coverage
+htmlcov
+requirements-dev.txt

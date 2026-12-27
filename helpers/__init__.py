@@ -1,3 +1,3 @@
-from helpers.embeds import Colors, EmbedBuilder
+from helpers.embeds import Colors, EmbedBuilder, clip
 
-__all__ = ("Colors", "EmbedBuilder")
+__all__ = ("Colors", "EmbedBuilder", "clip")

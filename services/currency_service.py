@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import discord
 
 from config import settings
 from database.currency_repository import CurrencyRepository
-from helpers.embeds import EmbedBuilder
+from helpers.embeds import Colors, EmbedBuilder
 
 
 class CurrencyService:
@@ -44,7 +45,9 @@ class CurrencyService:
         self.ensure_user(user_id)
         return self.repository.get_balance(user_id)
 
-    def build_balance_embed(self, user: discord.abc.User | str | int, *, title: str | None = None) -> discord.Embed:
+    def build_balance_embed(
+        self, user: discord.abc.User | str | int, *, title: str | None = None
+    ) -> discord.Embed:
         user_id = self._user_id(user)
         balance = self.get_balance(user_id)
 
@@ -54,7 +57,7 @@ class CurrencyService:
             heading = title or f"{user_id}'s balance"
 
         return (
-            EmbedBuilder(title=heading, color=discord.Color.gold())
+            EmbedBuilder(title=heading, color=Colors.GOLD)
             .add_field(name="Balance", value=self.format_amount(balance), inline=False)
             .build()
         )
@@ -75,19 +78,23 @@ class CurrencyService:
 
         new_balance = self.repository.adjust_balance(self._user_id(user), awarded)
         return (
-            EmbedBuilder(color=discord.Color.green())
-            .set_description(
-                f"{user.mention} has been awarded **{self.format_amount(awarded)}**!"
-            )
+            EmbedBuilder(title="Reward", color=Colors.SUCCESS)
+            .set_description(f"{user.mention} has been awarded **{self.format_amount(awarded)}**!")
             .add_field(name="New balance", value=self.format_amount(new_balance))
             .build()
         )
 
     def admin_adjust(self, user_id: str | int, amount: float) -> discord.Embed:
+        if not math.isfinite(amount):
+            return (
+                EmbedBuilder(title="Admin balance adjustment", color=Colors.ERROR)
+                .set_description("Amount must be a finite number.")
+                .build()
+            )
         user_key = self._user_id(user_id)
         new_balance = self.repository.adjust_balance(user_key, amount)
         return (
-            EmbedBuilder(title="Admin balance adjustment", color=discord.Color.orange())
+            EmbedBuilder(title="Admin balance adjustment", color=Colors.WARNING)
             .set_description(f"Adjusted `{user_key}` by **{self.format_amount(amount)}**.")
             .add_field(name="New balance", value=self.format_amount(new_balance))
             .build()
@@ -102,7 +109,7 @@ class CurrencyService:
 
         builder = EmbedBuilder(
             title=f"🏆 {label} Leaderboard",
-            color=discord.Color.gold(),
+            color=Colors.GOLD,
         )
 
         if not entries:

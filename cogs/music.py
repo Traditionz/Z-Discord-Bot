@@ -8,12 +8,15 @@ import wavelink
 from discord.ext import commands
 
 from config import settings
+from helpers.discord_utils import safe_react
 from helpers.music.embeds import CONTROLLER_EMBED_TITLE, build_now_playing_embed, build_queue_embed
 from helpers.music.player import MusicPlayer
 from helpers.music.utils import (
     format_duration,
     get_music_player,
+    loop_mode_label,
     tag_tracks,
+    track_end_action,
     wavelink_volume,
 )
 from helpers.music.views import MusicControlView, QueuePaginator
@@ -39,9 +42,23 @@ class Music(commands.Cog):
         await player.seek(target)
 
     async def _resolve_query(self, ctx: commands.Context, query: str) -> wavelink.Search | None:
-        tracks = await wavelink.Playable.search(query)
+        query = query.strip()
+        if not query:
+            await ctx.send("🔍 Provide a search query or URL.")
+            return None
+        if len(query) > 200:
+            query = query[:200]
+
+        try:
+            tracks = await wavelink.Playable.search(query)
+        except Exception:
+            logger.exception("Track search failed for %r", query)
+            await ctx.send("❌ Search failed. Check that Lavalink is running and try again.")
+            return None
+
         if not tracks:
-            await ctx.send(f"🔍 No results found for `{query}`.")
+            safe_query = query.replace("`", "'")
+            await ctx.send(f"🔍 No results found for `{safe_query}`.")
             return None
         return tag_tracks(tracks, ctx.author)
 
@@ -116,7 +133,11 @@ class Music(commands.Cog):
                 player.controller_message = None
 
         # Create first so the live view is never gap-less, then prune duplicates.
-        new_message = await player.home.send(embed=embed, view=view)
+        try:
+            new_message = await player.home.send(embed=embed, view=view)
+        except discord.HTTPException:
+            logger.exception("Failed to send music controller")
+            return
         await self._cleanup_stale_controllers(player.home, new_message)
         player.controller_message = new_message
 
@@ -154,32 +175,32 @@ class Music(commands.Cog):
 
     @commands.Cog.listener()
     async def on_wavelink_track_end(self, payload: wavelink.TrackEndEventPayload) -> None:
-        """Advance the queue when a track finishes naturally."""
+        """Advance the queue when a track finishes naturally.
+
+        Skip/stop already call ``play_next`` themselves. Auto-advancing on
+        ``stopped``/``replaced`` races those calls and can skip extra tracks.
+        """
         player = cast(MusicPlayer | None, payload.player)
-        if not player or not player.connected:
-            if player:
-                await self._delete_controller(player)
+        if not player:
             return
 
-        if payload.reason == "cleanup":
+        action = track_end_action(
+            payload.reason,
+            connected=bool(player.connected),
+            queue_empty=player.queue.is_empty,
+            playing=bool(player.playing),
+        )
+        if action == "delete":
             await self._delete_controller(player)
             return
-
-        if player.queue.is_empty and not player.playing:
-            await self._delete_controller(player)
+        if action == "ignore":
             return
-
-        if payload.reason not in ("finished", "loadFailed"):
-            if not player.queue.is_empty:
-                await self._ensure_playback(player)
-            else:
-                await self._delete_controller(player)
-            return
-
         await self._ensure_playback(player)
 
     @commands.Cog.listener()
-    async def on_wavelink_track_exception(self, payload: wavelink.TrackExceptionEventPayload) -> None:
+    async def on_wavelink_track_exception(
+        self, payload: wavelink.TrackExceptionEventPayload
+    ) -> None:
         """Surface Lavalink playback failures with actionable guidance."""
         player = cast(MusicPlayer | None, payload.player)
         if not player or not player.home:
@@ -189,36 +210,39 @@ class Music(commands.Cog):
         if exc is None:
             message = "Unknown playback error"
         else:
-            message = str(
-                getattr(exc, "message", None)
-                or getattr(exc, "cause", None)
-                or exc
-            )
+            message = str(getattr(exc, "message", None) or getattr(exc, "cause", None) or exc)
         short = message.replace("\n", " ")[:280]
         logger.error("Track exception: %s", message[:2000])
 
         lower = message.lower()
-        if (
-            "action functions from script" in lower
-            or "problematic youtube player script" in lower
-            or "must find sig function" in lower
-        ):
-            await player.home.send(
-                "❌ **Playback failed** — outdated YouTube cipher.\n"
-                "Ensure `remoteCipher` is set in `application.yml`, recreate Lavalink, "
-                "and clear old plugin jars if needed."
-            )
-        elif (
-            "requires login" in lower
-            or "not a bot" in lower
-            or "all clients failed" in lower
-        ):
-            await player.home.send(
-                "❌ **YouTube blocked this server IP.**\n"
-                "Ensure OAuth is enabled."
-            )
-        else:
-            await player.home.send(f"❌ **Playback failed:** `{short}`")
+        try:
+            if (
+                "action functions from script" in lower
+                or "problematic youtube player script" in lower
+                or "must find sig function" in lower
+            ):
+                await player.home.send(
+                    "❌ **Playback failed** — outdated YouTube cipher.\n"
+                    "Ensure `remoteCipher` is set in `application.yml`, recreate Lavalink, "
+                    "and clear old plugin jars if needed."
+                )
+            elif "requires login" in lower or "not a bot" in lower or "all clients failed" in lower:
+                await player.home.send(
+                    "❌ **YouTube blocked this server IP.**\nEnsure OAuth is enabled."
+                )
+            else:
+                await player.home.send(f"❌ **Playback failed:** `{short}`")
+        except discord.HTTPException:
+            logger.debug("Could not send track exception notice", exc_info=True)
+
+    @commands.Cog.listener()
+    async def on_wavelink_track_stuck(self, payload: wavelink.TrackStuckEventPayload) -> None:
+        player = cast(MusicPlayer | None, payload.player)
+        if not player:
+            return
+        logger.warning("Track stuck for %sms on %s", payload.threshold, payload.track.title)
+        next_track = await player.skip_current()
+        await self._after_skip(player, next_track)
 
     @commands.Cog.listener()
     async def on_wavelink_track_start(self, payload: wavelink.TrackStartEventPayload) -> None:
@@ -257,6 +281,7 @@ class Music(commands.Cog):
 
     @commands.command(name="play", aliases=["p"])
     @commands.guild_only()
+    @commands.cooldown(1, 1, commands.BucketType.user)
     async def play(self, ctx: commands.Context, *, query: str) -> None:
         """Play a song or playlist from a search query or URL."""
         player = await get_music_player(ctx)
@@ -273,6 +298,7 @@ class Music(commands.Cog):
 
     @commands.command(name="add_track", aliases=["add", "enqueue"])
     @commands.guild_only()
+    @commands.cooldown(1, 1, commands.BucketType.user)
     async def add_track(self, ctx: commands.Context, *, query: str) -> None:
         """Add a track or playlist to the queue without interrupting playback."""
         player = await get_music_player(ctx)
@@ -312,7 +338,7 @@ class Music(commands.Cog):
 
         if position is None:
             next_track = await player.skip_current()
-            await ctx.message.add_reaction("⏭️")
+            await safe_react(ctx.message, "⏭️")
             await self._after_skip(player, next_track)
             return
 
@@ -352,8 +378,7 @@ class Music(commands.Cog):
             return
 
         await player.pause(not player.paused)
-        emoji = "▶️" if player.paused else "⏸️"
-        await ctx.message.add_reaction(emoji)
+        await safe_react(ctx.message, "⏸️" if player.paused else "▶️")
         await self._ensure_controller(player)
 
     @commands.command(name="stop")
@@ -367,7 +392,7 @@ class Music(commands.Cog):
 
         await self._delete_controller(player)
         await player.full_stop()
-        await ctx.message.add_reaction("⏹️")
+        await safe_react(ctx.message, "⏹️")
 
     @commands.command(name="set_volume", aliases=["volume", "vol"])
     @commands.guild_only()
@@ -439,8 +464,10 @@ class Music(commands.Cog):
             return
 
         embed = build_queue_embed(player)
-        view = QueuePaginator(player) if len(player.queue) > 10 else None
-        await ctx.send(embed=embed, view=view)
+        if len(player.queue) > 10:
+            await ctx.send(embed=embed, view=QueuePaginator(player))
+        else:
+            await ctx.send(embed=embed)
 
     @commands.command(name="nowplaying", aliases=["np"])
     @commands.guild_only()
@@ -453,7 +480,7 @@ class Music(commands.Cog):
 
         player.home = ctx.channel
         await self._ensure_controller(player)
-        await ctx.message.add_reaction("🎶")
+        await safe_react(ctx.message, "🎶")
 
     @commands.command(name="time", aliases=["remaining", "left", "t"])
     @commands.guild_only()
@@ -515,7 +542,7 @@ class Music(commands.Cog):
                 wavelink.QueueMode.loop: wavelink.QueueMode.loop_all,
                 wavelink.QueueMode.loop_all: wavelink.QueueMode.normal,
             }
-            player.queue.mode = cycle[player.queue.mode]
+            player.queue.mode = cycle.get(player.queue.mode, wavelink.QueueMode.loop)
         else:
             selected = mapping.get(mode.lower())
             if selected is None:
@@ -523,7 +550,7 @@ class Music(commands.Cog):
                 return
             player.queue.mode = selected
 
-        await ctx.send(f"🔁 Loop mode set to **{player.queue.mode.name}**.")
+        await ctx.send(f"🔁 Loop mode set to **{loop_mode_label(player.queue.mode)}**.")
         await self._ensure_controller(player)
 
 

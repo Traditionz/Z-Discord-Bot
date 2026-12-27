@@ -2,9 +2,30 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 import discord
+
+TITLE_LIMIT = 256
+DESCRIPTION_LIMIT = 4096
+FIELD_NAME_LIMIT = 256
+FIELD_VALUE_LIMIT = 1024
+FOOTER_LIMIT = 2048
+AUTHOR_LIMIT = 256
+
+
+def clip(text: str | None, limit: int) -> str | None:
+    """Trim ``text`` to Discord's field limits, appending an ellipsis when needed."""
+    if text is None:
+        return None
+    if limit <= 0:
+        return ""
+    if len(text) <= limit:
+        return text
+    if limit == 1:
+        return text[:1]
+    return text[: limit - 1] + "…"
 
 
 class Colors:
@@ -15,6 +36,7 @@ class Colors:
     ERROR = discord.Color.red()
     WARNING = discord.Color.orange()
     INFO = discord.Color.blue()
+    GOLD = discord.Color.gold()
     PROFILE = discord.Color.from_rgb(255, 192, 203)
     EXAMPLE = discord.Color.from_rgb(152, 251, 152)
 
@@ -37,6 +59,7 @@ class EmbedBuilder:
         self._thumbnail: str | None = None
         self._image: str | None = None
         self._fields: list[tuple[str, str, bool]] = []
+        self._timestamp: datetime | None = None
 
     def set_title(self, title: str) -> EmbedBuilder:
         self._title = title
@@ -48,6 +71,10 @@ class EmbedBuilder:
 
     def set_color(self, color: discord.Color | int) -> EmbedBuilder:
         self._color = color
+        return self
+
+    def set_timestamp(self, timestamp: datetime | None) -> EmbedBuilder:
+        self._timestamp = timestamp
         return self
 
     def set_author(
@@ -77,13 +104,24 @@ class EmbedBuilder:
         return self
 
     def build(self) -> discord.Embed:
-        embed = discord.Embed(title=self._title, description=self._description, colour=self._color)
+        embed = discord.Embed(
+            title=clip(self._title, TITLE_LIMIT),
+            description=clip(self._description, DESCRIPTION_LIMIT),
+            colour=self._color,
+            timestamp=self._timestamp,
+        )
 
         if self._author:
-            embed.set_author(**{k: v for k, v in self._author.items() if v is not None})
+            author = {k: v for k, v in self._author.items() if v is not None}
+            if "name" in author:
+                author["name"] = clip(str(author["name"]), AUTHOR_LIMIT)
+            embed.set_author(**author)
 
         if self._footer:
-            embed.set_footer(**{k: v for k, v in self._footer.items() if v is not None})
+            footer = {k: v for k, v in self._footer.items() if v is not None}
+            if "text" in footer:
+                footer["text"] = clip(str(footer["text"]), FOOTER_LIMIT)
+            embed.set_footer(**footer)
 
         if self._thumbnail:
             embed.set_thumbnail(url=self._thumbnail)
@@ -92,6 +130,10 @@ class EmbedBuilder:
             embed.set_image(url=self._image)
 
         for name, value, inline in self._fields:
-            embed.add_field(name=name, value=value, inline=inline)
+            embed.add_field(
+                name=clip(name, FIELD_NAME_LIMIT) or "\u200b",
+                value=clip(value, FIELD_VALUE_LIMIT) or "\u200b",
+                inline=inline,
+            )
 
         return embed

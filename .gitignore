@@ -4,7 +4,13 @@
 # Python related
 __pycache__/
 venv/
+.venv/
 *.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Bot related
 images/
